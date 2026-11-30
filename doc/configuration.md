@@ -65,18 +65,18 @@ check, then wall time.
 ### Make shortcuts
 
 The [Makefile](../Makefile) wraps the existing command-line tools. From
-`PopulationSynthesis`, run `make -C bhns_scatter` to see help. It starts no
+`PopulationSynthesis`, run `make -C population-synthesis-eccentric-bhns` to see help. It starts no
 simulations by default.
 
 ```bash
-make -C bhns_scatter e2e NAME=moemults_common_100_e08_t2
-make -C bhns_scatter validate NAME=moemults_common_100_e08_t2
-make -C bhns_scatter generate NAME=moemults_common_100_e08_t2
-make -C bhns_scatter run-case NAME=moemults_common_100_e08_t2 CASE_ID=0
-make -C bhns_scatter run NAME=moemults_common_100_e08_t2
-make -C bhns_scatter status NAME=moemults_common_100_e08_t2
-make -C bhns_scatter analyze NAME=moemults_common_100_e08_t2 SUCCESS="bhns_eccentric bhns_tidal_disruption"
-make -C bhns_scatter test TESTS="bhns_scatter/tests/sampling bhns_scatter/tests/workload/test_config.py"
+make -C population-synthesis-eccentric-bhns e2e NAME=moemults_common_100_e08_t2
+make -C population-synthesis-eccentric-bhns validate NAME=moemults_common_100_e08_t2
+make -C population-synthesis-eccentric-bhns generate NAME=moemults_common_100_e08_t2
+make -C population-synthesis-eccentric-bhns run-case NAME=moemults_common_100_e08_t2 CASE_ID=0
+make -C population-synthesis-eccentric-bhns run NAME=moemults_common_100_e08_t2
+make -C population-synthesis-eccentric-bhns status NAME=moemults_common_100_e08_t2
+make -C population-synthesis-eccentric-bhns analyze NAME=moemults_common_100_e08_t2 SUCCESS="bhns_eccentric bhns_tidal_disruption"
+make -C population-synthesis-eccentric-bhns test TESTS="tests/sampling tests/workload/test_config.py"
 ```
 
 `NAME` chooses default config, workload and result paths; it does not change the
@@ -86,9 +86,9 @@ JSON's `output`. Ensure that output matches `WORKLOAD`. Override `CONFIG`,
 invoked. You can also run `make` directly inside `bhns_scatter`.
 
 The code and configs remain in `bhns_scatter/`; generated data lives in the
-sibling `bhns_scatter_data/workloads/` and `bhns_scatter_data/results/`
+sibling `experiments/workloads/` and `experiments/results/`
 directories. Configuration `output` paths are relative to the config file, so
-the examples use `../../bhns_scatter_data/workloads/<name>`. Existing migrated
+the examples use `../../experiments/workloads/<name>`. Existing migrated
 runs retain their original recorded generation path as historical provenance;
 their batch status files identify the current workload and log paths.
 
@@ -106,19 +106,19 @@ build directory. There are deliberately no cleanup or overwrite targets.
 From `PopulationSynthesis` with Python 3.11:
 
 ```bash
-.venv/bin/python -m pip install -r bhns_scatter/requirements.txt
+.venv/bin/python -m pip install -r requirements.txt
 .venv/bin/python -m bhns_scatter.mse_interface.prepare \
-  --variant hpreece --destination bhns_scatter/.runtimes/hpreece
+  --variant hpreece --destination .runtimes/hpreece
 .venv/bin/python -m bhns_scatter.workload.generate \
-  --config bhns_scatter/configs/moemults_common.json --validate-only
+  --config configs/moemults_common.json --validate-only
 .venv/bin/python -m bhns_scatter.workload.generate \
-  --config bhns_scatter/configs/moemults_common.json
+  --config configs/moemults_common.json
 .venv/bin/python -m bhns_scatter.workload.run \
-  --workload bhns_scatter_data/workloads/moemults_common \
-  --out bhns_scatter_data/results/moemults_common --case-id 0
+  --workload experiments/workloads/moemults_common \
+  --out experiments/results/moemults_common --case-id 0
 .venv/bin/python -m bhns_scatter.analysis.rates \
-  --workload bhns_scatter_data/workloads/moemults_common \
-  --results bhns_scatter_data/results/moemults_common
+  --workload experiments/workloads/moemults_common \
+  --results experiments/results/moemults_common
 ```
 
 Run all cases, for example using the existing SLURM array runner, before
@@ -130,7 +130,7 @@ inside the code directory; workloads and results are outside it.
 The source checkout `../mse` is hpreece; `../hammers_mse` is hammers. The current
 hpreece checkout has no library or installation metadata, so the explicit
 preparation command copies its sources into a new directory inside
-`bhns_scatter/.runtimes`, then invokes `make` with GCC/G++/gfortran. It never
+`.runtimes`, then invokes `make` with GCC/G++/gfortran. It never
 modifies the source checkout. A failed build remains visible for diagnosis;
 select a new destination for a retry. The prebuilt hammers checkout is already
 usable directly. Native prerequisites must also exist on execution nodes.
@@ -377,7 +377,7 @@ spacing does not guarantee that brief eccentric phases will be observed.
 
 To repeat an isolated remnant grid with the selected prebuilt runtime rather
 than the installed MSE, specify both `--runtime-variant hpreece` and
-`--runtime-directory bhns_scatter/.runtimes/hpreece` to
+`--runtime-directory .runtimes/hpreece` to
 `python -m bhns_scatter.mse_interface.calibration`. Isolated stars use
 `NS_model=0`, `ECSNe_model=0`, no kicks, no flybys and no binary interactions;
 non-NS/BH endpoints are logged and omitted from the CSV. These results do not
@@ -426,11 +426,11 @@ Generate and run from the project root:
 
 ```bash
 .venv/bin/python -m bhns_scatter.workload.generate \
-  --config bhns_scatter/configs/moemults_common_100_e08.json
+  --config configs/moemults_common_100_e08.json
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   .venv/bin/python -u -m bhns_scatter.workload.batch \
-  --workload bhns_scatter_data/workloads/moemults_common_100_e08 \
-  --out bhns_scatter_data/results/moemults_common_100_e08
+  --workload experiments/workloads/moemults_common_100_e08 \
+  --out experiments/results/moemults_common_100_e08
 ```
 
 Generation refuses to overwrite an existing workload. Run the batch command
@@ -453,7 +453,7 @@ Open [moemults_exploration.ipynb](../notebooks/moemults_exploration.ipynb).
 Its optional dependencies are in [notebook requirements](../notebooks/requirements.txt):
 
 ```bash
-.venv/bin/python -m pip install -r bhns_scatter/notebooks/requirements.txt
+.venv/bin/python -m pip install -r notebooks/requirements.txt
 ```
 
 Append labeled workload/result pairs to `RUNS` to combine samples. The shared

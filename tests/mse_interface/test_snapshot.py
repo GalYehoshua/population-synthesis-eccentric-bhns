@@ -5,7 +5,7 @@ import pytest
 
 from bhns_scatter.mse_interface.snapshot import snapshot_from_particles
 from bhns_scatter.physics.kerr import spin_frequency_from_chi
-from bhns_scatter.tests.builders import BH, MS, NS, body, orbit, triple
+from tests.builders import BH, MS, NS, body, orbit, triple
 
 
 class TestBody:

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "output": "../../bhns_scatter_data/workloads/weighted_config",
+  "output": "../../experiments/workloads/weighted_config",
   "n_cases": 100,
   "base_seed": 1,
   "mode": "weighted",

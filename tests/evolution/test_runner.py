@@ -10,7 +10,7 @@ from bhns_scatter.mse_interface.settings import MSESettings
 from bhns_scatter.mse_interface.snapshot import Snapshot
 from bhns_scatter.physics.kerr import spin_frequency_from_chi
 from bhns_scatter.sampling.phase_space import TripleInitialConditions
-from bhns_scatter.tests.builders import BH, MS, NS, body, collision_event, orbit, triple
+from tests.builders import BH, MS, NS, body, collision_event, orbit, triple
 
 IC = TripleInitialConditions(
     masses=(25.0, 15.0, 30.0), metallicities=(0.02,) * 3, semimajor_axes=(10.0, 200.0),

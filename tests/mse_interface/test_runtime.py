@@ -11,6 +11,7 @@ from bhns_scatter.mse_interface.runtime import MSERuntime, activate_library
 from bhns_scatter.mse_interface.settings import MSESettings
 
 PROJECT = Path(__file__).resolve().parents[3]
+REPOSITORY = PROJECT / "population-synthesis-eccentric-bhns"
 
 
 def test_missing_library_never_falls_back_to_installed_mse(tmp_path):
@@ -53,7 +54,7 @@ def test_prepare_refuses_source_or_shared_destinations(tmp_path):
 
 
 @pytest.mark.parametrize("variant,relative", [
-    ("hpreece", "bhns_scatter/.runtimes/hpreece"),
+    ("hpreece", "population-synthesis-eccentric-bhns/.runtimes/hpreece"),
     ("hammers", "hammers_mse"),
 ])
 def test_selected_backend_short_triple_in_fresh_process(variant, relative):
@@ -88,7 +89,7 @@ finally:
 
 @pytest.mark.parametrize("example", ["moemults_common", "moemults_sequential", "weighted"])
 def test_configured_cli_generate_run_analyze(tmp_path, example):
-    examples = PROJECT / "bhns_scatter/configs"
+    examples = REPOSITORY / "configs"
     spec = json.loads((examples / f"{example}.json").read_text())
     directory = (examples / spec["mse_runtime"]["directory"]).resolve()
     if not (directory / "libmse.so").is_file():

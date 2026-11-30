@@ -23,7 +23,7 @@ from bhns_scatter.sampling.phase_space import (
 from bhns_scatter.sampling.population import MoeDiStefanoPopulation, PopulationSampler
 from bhns_scatter.workload.manifest import _describe_sampler, create_workload
 
-_PROJECT = Path(__file__).resolve().parents[2]
+_PROJECT = Path(__file__).resolve().parents[3]
 
 
 def _object(value, context: str) -> dict:

@@ -105,10 +105,10 @@ class MoeMultsCompanions:
             raise ValueError("MoeMults source changed during generation")
         if importlib.util.find_spec("numba") is None:
             raise ModuleNotFoundError(
-                "MoeMults requires numba; install bhns_scatter/requirements.txt", name="numba",
+                "MoeMults requires numba; install the project requirements", name="numba",
             )
         if not hasattr(np, "trapz"):
-            raise ImportError("This MoeMults source requires NumPy < 2.4; install bhns_scatter/requirements.txt")
+            raise ImportError("This MoeMults source requires NumPy < 2.4; install the project requirements")
         return _load_moemults(self.path, self.source_sha256)
 
     def draw(self, mass: float, rng: np.random.Generator, count: int) -> list[Companion]:

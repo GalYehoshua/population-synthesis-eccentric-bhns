@@ -16,7 +16,7 @@ from bhns_scatter.evolution.outcomes import Outcome
 from bhns_scatter.mse_interface.snapshot import Snapshot
 from bhns_scatter.physics.kerr import spin_frequency_from_chi
 from bhns_scatter.physics.tidal import NeutronStar
-from bhns_scatter.tests.builders import BH, MS, NS, body, collision_event, orbit, triple
+from tests.builders import BH, MS, NS, body, collision_event, orbit, triple
 
 SETTINGS = RunSettings()
 

@@ -1,6 +1,6 @@
 """Run one case of a workload (one process per case, e.g. a SLURM array task).
 
-    python -m bhns_scatter.workload.run --workload bhns_scatter_data/workloads/w1 --out bhns_scatter_data/results/w1 [--case-id N]
+    python -m bhns_scatter.workload.run --workload ../experiments/workloads/w1 --out ../experiments/results/w1 [--case-id N]
 """
 
 from __future__ import annotations

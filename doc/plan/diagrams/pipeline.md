@@ -50,7 +50,7 @@ flowchart TD
 
     %% ---------------- workload ----------------
     subgraph WL["3 · Workload  (workload/manifest.py, generate.py)"]
-        MAN["create_workload<br/>bhns_scatter_data/workloads/&lt;name&gt;/<br/>cases + seeds + sampler describe() + run_settings"]
+        MAN["create_workload<br/>experiments/workloads/&lt;name&gt;/<br/>cases + seeds + sampler describe() + run_settings"]
     end
     MA -->|accepted| MAN
 
@@ -80,7 +80,7 @@ flowchart TD
     C7 -->|"no outcome → next checkpoint"| LOOP
     LOOP -->|"end_time reached"| SURV["SURVIVED"]
 
-    OUT[("evolution/outcomes.py Outcome<br/>bhns_scatter_data/results/&lt;name&gt;/case_NNNNNN.json<br/>case + result + sampling + run_settings")]
+    OUT[("evolution/outcomes.py Outcome<br/>experiments/results/&lt;name&gt;/case_NNNNNN.json<br/>case + result + sampling + run_settings")]
     C1 & C2 & C3 & C4 & C5 & C6 & C7 -->|stop| OUT
     SURV --> OUT
 
@@ -88,7 +88,7 @@ flowchart TD
     subgraph AN["6 · Analysis & outputs  (analysis/, notebooks/)"]
         RATES["analysis/rates.py summarize_workload<br/>yield: conditional or importance-weighted;<br/>ERROR/WALL_TIME = unresolved"]
         SAMP["analysis/samples.py collect_samples<br/>RunSource × N runs, provenance-validated"]
-        NB["notebooks/moemults_exploration.ipynb<br/>outcome tables, P–e scatter → bhns_scatter_data/results/exploration/*.png"]
+        NB["notebooks/moemults_exploration.ipynb<br/>outcome tables, P–e scatter → experiments/results/exploration/*.png"]
         SAMP --> NB
     end
     OUT --> RATES

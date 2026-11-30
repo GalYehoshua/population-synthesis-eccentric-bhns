@@ -8,21 +8,21 @@
     ],
     "commands": {
         "_cwd": "cd /home/mvpgalsy/PopulationSynthesis ; PY=.venv/bin/python",
-        "prepare_mse": "$PY -m bhns_scatter.mse_interface.prepare --destination bhns_scatter/.runtimes/<variant> [--variant hpreece|hammers = hpreece] [--jobs <int> = 2]",
-        "validate": "$PY -m bhns_scatter.workload.generate --config bhns_scatter/configs/<name>.json --validate-only",
-        "generate": "$PY -m bhns_scatter.workload.generate --config bhns_scatter/configs/<name>.json",
+        "prepare_mse": "$PY -m bhns_scatter.mse_interface.prepare --destination .runtimes/<variant> [--variant hpreece|hammers = hpreece] [--jobs <int> = 2]",
+        "validate": "$PY -m bhns_scatter.workload.generate --config configs/<name>.json --validate-only",
+        "generate": "$PY -m bhns_scatter.workload.generate --config configs/<name>.json",
         "run_one_case": "$PY -m bhns_scatter.workload.run --workload <workload_dir> --out <results_dir> [--case-id <int> = $SLURM_ARRAY_TASK_ID]",
         "run_batch_serial": "$PY -m bhns_scatter.workload.batch --workload <workload_dir> --out <results_dir>",
         "run_batch_detached": "nohup $PY -m bhns_scatter.workload.batch --workload <workload_dir> --out <results_dir> > <results_dir>/batch.log 2>&1 &",
         "progress": "cat <results_dir>/batch_status.json ; ls <results_dir>/logs/",
         "rates": "$PY -m bhns_scatter.analysis.rates --workload <workload_dir> --results <results_dir> [--success <outcome> ... = bhns_tidal_disruption]",
         "calibrate_sse": "$PY -m bhns_scatter.mse_interface.calibration --masses <m> ... --metallicities <z> ... --out <file.csv> [--end-time <yr> = 1e8]",
-        "notebook": "edit RUNS in the setup cell of bhns_scatter/notebooks/moemults_exploration.ipynb, then Run All",
-        "tests": "$PY -m pytest bhns_scatter/tests -q"
+        "notebook": "edit RUNS in the setup cell of notebooks/moemults_exploration.ipynb, then Run All",
+        "tests": "$PY -m pytest tests -q"
     },
     "top_level": {
         "schema_version": "1   (required)",
-        "output": "<path to workload dir>   (required; e.g. ../../bhns_scatter_data/workloads/<name>)",
+        "output": "<path to workload dir>   (required; e.g. ../../experiments/workloads/<name>)",
         "n_cases": "<int 1..2^31>   (required)",
         "base_seed": "[<int >= 0> = 0]",
         "mode": "[popsyn|weighted = popsyn]",
@@ -192,7 +192,7 @@
         "pilot_100_e08": "configs/moemults_common_100_e08.json",
         "minimal_moemults_sketch": {
             "schema_version": 1,
-            "output": "../../bhns_scatter_data/workloads/<name>",
+            "output": "../../experiments/workloads/<name>",
             "n_cases": 100,
             "sampling": {
                 "engine": "moemults",

@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "population-synthesis-eccentric-bhns"
+version = "0.1.0"
+description = "Population-synthesis workflow for eccentric BH-NS systems in triples"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24,<2.4",
+    "numba>=0.61",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7"]
+
+[tool.setuptools.packages.find]
+include = ["bhns_scatter*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

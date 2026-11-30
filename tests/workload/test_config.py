@@ -8,7 +8,7 @@ from bhns_scatter.analysis.rates import summarize_workload
 from bhns_scatter.sampling.distributions import Fixed
 from bhns_scatter.sampling.phase_space import PhaseSpaceSampler
 from bhns_scatter.sampling.population import MoeDiStefanoPopulation
-from bhns_scatter.tests.evolution.test_runner import FakeBackend
+from tests.evolution.test_runner import FakeBackend
 from bhns_scatter.workload.config import read_config
 from bhns_scatter.workload.generate import main
 from bhns_scatter.workload.manifest import generate_workload, read_workload

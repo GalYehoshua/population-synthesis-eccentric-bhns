@@ -76,7 +76,7 @@ def run_batch(workload_dir: str | Path, out_dir: str | Path) -> dict:
                 log.flush()
                 try:
                     process = subprocess.run(
-                        command, cwd=Path(__file__).resolve().parents[2],
+                        command, cwd=Path(__file__).resolve().parents[3],
                         stdout=log, stderr=subprocess.STDOUT, timeout=timeout, check=False,
                     )
                 except subprocess.TimeoutExpired:

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 from bhns_scatter.evolution.conditions import RunSettings
 from bhns_scatter.mse_interface.settings import MSESettings
 from bhns_scatter.sampling.phase_space import PhaseSpaceSampler
-from bhns_scatter.tests.evolution.test_runner import FakeBackend
+from tests.evolution.test_runner import FakeBackend
 from bhns_scatter.workload.batch import STATUS, run_batch
 from bhns_scatter.workload.manifest import create_workload
 from bhns_scatter.workload.run import run_workload_case

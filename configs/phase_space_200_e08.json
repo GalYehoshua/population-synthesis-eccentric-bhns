@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "output": "../../bhns_scatter_data/workloads/phase_space_200_e08",
+  "output": "../../experiments/workloads/phase_space_200_e08",
   "n_cases": 200,
   "base_seed": 1,
   "mode": "popsyn",

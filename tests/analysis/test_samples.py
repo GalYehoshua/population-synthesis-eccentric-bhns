@@ -6,8 +6,8 @@ import pytest
 from bhns_scatter.analysis.samples import RunSource, collect_samples
 from bhns_scatter.evolution.conditions import RunSettings
 from bhns_scatter.sampling.phase_space import PhaseSpaceSampler
-from bhns_scatter.tests.builders import BH, MS, NS, collision_event, triple
-from bhns_scatter.tests.evolution.test_runner import FakeBackend, merged
+from tests.builders import BH, MS, NS, collision_event, triple
+from tests.evolution.test_runner import FakeBackend, merged
 from bhns_scatter.workload.manifest import create_workload, read_workload
 from bhns_scatter.workload.run import run_workload_case
 

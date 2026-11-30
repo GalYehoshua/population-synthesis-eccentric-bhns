@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "output": "../../bhns_scatter_data/workloads/moemults_common_100_e09_refined",
+  "output": "../../experiments/workloads/moemults_common_100_e09_refined",
   "n_cases": 100,
   "base_seed": 1,
   "mode": "popsyn",

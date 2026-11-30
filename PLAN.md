@@ -3,15 +3,29 @@
 ## Separate code and generated data
 
 - Keep code, tests, documentation and editable configurations in
-  `PopulationSynthesis/bhns_scatter/`.
+  `code/population-synthesis-eccentric-bhns/`.
 - Store generated workloads and results separately under the sibling
-  `PopulationSynthesis/bhns_scatter_data/workloads/` and `results/` directories.
-- Move existing workloads and results without changing cases, settings, or
-  recorded sampling provenance. Update batch progress workload and log paths
-  after relocation so analysis and resuming still work.
+  `code/experiments/workloads/` and `results/` directories.
 - Point example configs, Makefile defaults, notebook input/output paths and
   usage documentation at the new location. Existing run metadata retains its
   original generation path as historical provenance.
+- Directory migration is not complete in the repository yet: the current
+  Makefile, example configuration outputs and parts of the documentation still
+  contain `bhns_scatter`/`bhns_scatter_data` paths. Do not treat those physical
+  paths as authoritative until the migration is applied and tested.
+- Keep two deliberate names:
+  - project/repository directory and distribution:
+    `population-synthesis-eccentric-bhns`;
+  - Python import package: `bhns_scatter`.
+  A shorter import namespace is normal and avoids renaming every internal import
+  merely because the checkout has a descriptive hyphenated directory name.
+- Bridge the names with explicit Python packaging, not `PYTHONPATH`, directory
+  symlinks or repeated `sys.path` mutation. Move the importable source and
+  `__init__.py` into a real `bhns_scatter/` subdirectory, leave configs, docs,
+  notebooks, tests and build/runtime files around it, add `pyproject.toml`, and
+  install the repository with `pip install -e .` (or its non-editable equivalent).
+  Commands then use the stable `python -m bhns_scatter...` namespace regardless
+  of the checkout directory name.
 - Validate the migrated runs, path overrides, and a small end-to-end workflow
   without overwriting existing data.
 
@@ -39,6 +53,11 @@ the Python APIs or change the existing weighted target.
    Explicit selections must not mutate `sys.path`, compile at runtime, or
    silently substitute an installed library. Require a prebuilt adjacent
    `libmse.so` and record wrapper/library fingerprints.
+   During phase-space exploration, use MA01 (`dynamical_instability_criterion=0`)
+   for all production and comparison runs. Defer arm 3, hpreece's optional MLP
+   stability classifier (`dynamical_instability_criterion=4`), until the target
+   phase space and outcome definition are established; then run it as an explicit
+   sensitivity arm rather than mixing it into the MA01 baseline.
 6. Persist resolved configuration, sampler/construction versions, mass-reference
    conventions, cuts, seed policy, attempt semantics, and MSE identity. Validate
    these on execution and cached-result reuse. Keep streaming/indexed access.
@@ -52,7 +71,7 @@ fail explicitly; existing weighted mode remains supported. Composite reference
 masses outside the declared empirical support are rejected, not clamped.
 
 All implementation, tests, examples, and documentation stay under
-`bhns_scatter`. Higher-multiple evolution, delayed assembly, new remnant/kick
+`population-synthesis-eccentric-bhns/`. Higher-multiple evolution, delayed assembly, new remnant/kick
 physics, and new absolute-rate normalization are outside this change. The
 construction interface should avoid baking in a particular mass reference, but
 the evolved initial conditions remain triples.
@@ -72,16 +91,31 @@ The workflow is implemented. See [configuration usage](doc/configuration.md),
 Validation: 264 tests passed across sampling, workload, MSE interface, analysis,
 and evolution, including fresh-process native checks and configured CLI
 generation/execution/analysis for both MoeMults prescriptions and weighted mode.
+That result predates the directory/package migration above and must be repeated
+after the path and import changes.
+
+The local MSE checkout identities used for the comparison are hpreece commit
+`4eebdf11899222f4e0afc4293557c234a0e6602b` and hammers commit
+`50955966f10f3da40726e77894fd6669f71661ab`. Runtime preparation currently
+records source directory plus wrapper/library SHA-256 fingerprints; preserve
+those checks and add the exact Git commit/clean-state identity before a
+production campaign.
 
 ## Setup
 
 ```bash
-cd PopulationSynthesis
-python3.11 -m venv .venv && .venv/bin/pip install -r bhns_scatter/requirements.txt
-.venv/bin/python -m pytest          # config in ./pytest.ini
+cd PopSyn/code/population-synthesis-eccentric-bhns
+python3.11 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/pip install -e .
+.venv/bin/python -m pytest tests
 ```
 
-Run installation from the project root. Requirements include Numba for actual
+Run installation from the `population-synthesis-eccentric-bhns/` project
+directory after the source has moved into `bhns_scatter/` and `pyproject.toml`
+has been added. Use an editable install during development; the filesystem
+checkout name and `bhns_scatter` import name then no longer need to match.
+Requirements include Numba for actual
 MoeMults and NumPy < 2.4 because the unmodified external source uses `np.trapz`.
 MSE is provisioned separately, not fetched as an unrelated PyPI `mse` package.
 Building requires `make`, GCC/G++ and gfortran. Native runtime libraries
@@ -92,9 +126,9 @@ the source checkout, then generate a workload:
 
 ```bash
 .venv/bin/python -m bhns_scatter.mse_interface.prepare \
-  --variant hpreece --destination bhns_scatter/.runtimes/hpreece
+  --variant hpreece --destination .runtimes/hpreece
 .venv/bin/python -m bhns_scatter.workload.generate \
-  --config bhns_scatter/configs/moemults_common.json
+  --config configs/moemults_common.json
 ```
 
 Preparation refuses to overwrite an existing destination; use a new directory
@@ -104,29 +138,33 @@ Generation and workers never compile or fall back to another MSE.
 The older Python API continues to use installed `import mse` when no runtime
 is explicitly supplied. Neither route changes `sys.path`.
 
-## Code layout (tests mirror the tree under `bhns_scatter/tests/`)
+## Code layout (tests mirror the tree under `population-synthesis-eccentric-bhns/tests/`)
 
 | Module | Role | Status |
 |---|---|---|
 | `sampling/distributions.py` | `Uniform`, `LogUniform`, `Fixed`, `PowerLaw`, `IsotropicInclination` (+ `pdf` for re-weighting) | done |
 | `sampling/phase_space.py` | `TripleInitialConditions` (incl. `bh_spin`), `PhaseSpaceSampler` (pluggable distributions + filters) | done |
 | `sampling/population.py` | massive-star Moe & Di Stefano fits, explicit triple construction, direct `PopulationSampler`, draw-probability estimator | implemented; empirical triple assumptions and final phase space still need validation |
+| `sampling/companions.py` | conditional `empirical_companions` and actual MoeMults engines, common-primary/sequential constructions, selection limits and attempt accounting | implemented; not a validated joint triple population or weighted target |
 | `physics/stability.py`, `orbits.py` | MA01 (identical to MSE), mutual inclination | done |
 | `physics/constants.py` | MSE units (au, yr, M_⊙; G = 4π²) | done |
 | `physics/kerr.py` | χ ↔ MSE spin frequency, BPT72 ISCO (signed χ), marginally bound orbit | done |
 | `physics/tidal.py` | tidal radius, Foucart+18 remnant mass, disruption vs plunge | done |
 | `physics/timescales.py` | t_ZLK, t_1PN, t_GW, ε_oct, quadrupole e_max | done |
 | `mse_interface/settings.py` | `MSESettings` (end time, steps, NS model, kicks, flybys, wall time) | done |
+| `mse_interface/runtime.py`, `prepare.py` | isolated hpreece/hammers selection, build copying, wrapper/library fingerprints and one-native-library-per-process guard | implemented; source commit/clean-state identity still needs campaign-level recording |
 | `mse_interface/snapshot.py` | plain-Python `Snapshot` / `Body` / `Orbit` copied from MSE particles | done |
 | `mse_interface/backend.py` | `MSEBackend`: build triple, `evolve(t)`, incremental log, `set_bh_spin`, `close` | done |
 | `mse_interface/calibration.py` | isolated-star SSE mass/metallicity grid using the production MSE library | done |
 | `evolution/conditions.py` | `RunSettings` + stop checks (error, unbound, wrong remnants, ZLK viability, merger classification) | done |
 | `evolution/runner.py` | `run_case`: step-wise loop with early stopping → `RunResult` | done |
 | `workload/manifest.py` | dual-mode `create_workload`, streamed JSONL, byte-offset index, settings and sampling provenance | done; new schema, regenerate old workloads |
+| `workload/config.py` | strict versioned JSON configuration, engine/model/construction validation and resolved provenance | implemented |
 | `workload/run.py` | one case per process (`--case-id` or `$SLURM_ARRAY_TASK_ID`) → `case_XXXXXX.json` | done |
+| `workload/batch.py` | serial local runner and batch status | implemented; not the Nyx chunk scheduler |
 | `analysis/rates.py` | mode-aware efficiencies and weighted parent-system yields; unresolved-outcome bounds | implemented; cosmological rate conversion and convergence confidence limits remain next |
 
-### Usage: one pipeline, two sampling modes
+### Usage: one pipeline, two statistical modes and four sampling engines
 
 ```python
 from bhns_scatter.sampling.phase_space import PhaseSpaceSampler
@@ -139,18 +177,18 @@ settings = RunSettings()
 
 # Targeted channel exploration, with population weights and draw probability:
 create_workload(
-    "bhns_scatter_data/workloads/weighted", 10_000, PhaseSpaceSampler(), settings,
+    "experiments/workloads/weighted", 10_000, PhaseSpaceSampler(), settings,
     mode="weighted", population=population, base_seed=1,
 )
 
 # Direct PopSyn from the same empirical construction, with no density evaluation:
 create_workload(
-    "bhns_scatter_data/workloads/popsyn", 1_000_000, PopulationSampler(population), settings,
+    "experiments/workloads/popsyn", 1_000_000, PopulationSampler(population), settings,
     mode="popsyn", base_seed=1,
 )
 
 # Alternatively use ANY configured PhaseSpaceSampler in PopSyn mode:
-# create_workload("bhns_scatter_data/workloads/prior", 100_000, PhaseSpaceSampler(), settings,
+# create_workload("experiments/workloads/prior", 100_000, PhaseSpaceSampler(), settings,
 #                 mode="popsyn", base_seed=1)
 ```
 
@@ -161,6 +199,26 @@ PopSyn mode; use `PopulationSampler` for the broad empirical construction.
 Its accepted draws are conditioned on a stable triple, not on all parent systems.
 This mode generally needs many more cases to find the same rare events.
 
+The statistical mode controls interpretation, not companion construction.
+Configuration also selects one of four sampling engines:
+
+| Engine | Construction and interpretation |
+|---|---|
+| `phase_space` | Direct configured distributions. Supports `weighted` against an explicit population target when the proposal is continuous and compatible, or `popsyn` for an unweighted prior study. |
+| `population` | Legacy massive-star Moe & Di Stefano model with a Poisson-exactly-two or explicit pre-stability occurrence assumption. `PopulationSampler` includes parent-system occurrence and can provide direct PopSyn draws. |
+| `empirical_companions` | Conditional draws from the existing massive-star fits, without a companion-occurrence factor. It may use common-primary or sequential-inner-mass construction. Results are efficiencies conditional on accepted triples, not parent-system yields. |
+| `moemults` | Conditional calls to the actual `MoeMults/best_fits.py` source, with its source hash, native companion cap, selection limits and case-local seed recorded. It supports common-primary and sequential-inner-mass construction. Results are conditional efficiencies, not a normalized parent-system triple distribution. |
+
+`moemults` is an adapter to an external binary/multiple-star companion generator,
+not an independently calibrated joint triple population. The common-primary
+construction requests two companion records and orders them by period. The
+sequential construction draws the inner companion relative to `m1`, then draws
+the outer companion relative to `m1+m2`; unsupported composite references are
+rejected rather than extrapolated. `empirical_companions` follows the same
+construction interface but uses the internal fits. New conditional engines are
+restricted to `popsyn` mode and cannot be normalized as the parent population
+without an explicit joint occurrence model.
+
 `weighted` requires an explicit population target and a continuous
 `PhaseSpaceSampler` proposal with matching fixed Z and reference-plane measure.
 It stores both raw proposal and parent-population densities. Analysis applies
@@ -170,9 +228,9 @@ effective sample size and yield per parent system.
 Both use the same MSE runner and result format:
 
 ```bash
-sbatch --array=0-9999 --wrap ".venv/bin/python -m bhns_scatter.workload.run --workload bhns_scatter_data/workloads/weighted --out bhns_scatter_data/results/weighted"
+sbatch --array=0-9999 --wrap ".venv/bin/python -m bhns_scatter.workload.run --workload experiments/workloads/weighted --out experiments/results/weighted"
 .venv/bin/python -m bhns_scatter.analysis.rates \
-  --workload bhns_scatter_data/workloads/weighted --results bhns_scatter_data/results/weighted
+  --workload experiments/workloads/weighted --results experiments/results/weighted
 ```
 
 For PopSyn, change the workload/result paths and array size, not the runner.
@@ -210,6 +268,19 @@ The [100-system pilot](configs/moemults_common_100_e08.json) uses threshold 0.8,
 hpreece/common-primary MoeMults, a 180-second per-case limit, and the existing
 analytic ZLK filter enabled. See the [exploration notebook](notebooks/moemults_exploration.ipynb)
 and [batch instructions](doc/configuration.md#eccentric-bh-ns-pilot).
+
+`compact_checkpoint_interval_yr` adds bounded checkpoint spacing after an inner
+compact remnant is first observed. It improves observation of post-formation
+evolution but is not a first-crossing guarantee: formation, a high-e excursion
+or a merger may occur between checks.
+
+`event_aware_mergers` changes merger classification from the previous Python
+checkpoint to MSE's collision-start event. Collision logs preserve the
+pre-collision body identities, spins and secular orbital state; the event's
+eccentricity and spin-orbit geometry are used when valid. Missing or invalid
+collision state is reported as `merger_unresolved`, never guessed from an earlier
+snapshot. The event-time `eccentric_at_collision` flag is distinct from the
+checkpoint-only `bhns_eccentric` outcome.
 
 ### Calibrated progenitors and metallicity
 
@@ -321,7 +392,7 @@ from bhns_scatter.workload.manifest import create_workload
 
 for z in EXPLORATION_METALLICITIES:
     sampler = PhaseSpaceSampler(distributions=default_distributions(metallicity=z))
-    create_workload(f"bhns_scatter_data/workloads/z_{z:g}", 10_000, sampler, RunSettings(),
+    create_workload(f"experiments/workloads/z_{z:g}", 10_000, sampler, RunSettings(),
                     mode="popsyn", base_seed=1)
 
 # Optional wider tertiary range, at a selected fixed Z:
@@ -347,7 +418,7 @@ To reproduce the table:
   --masses 8 8.5 9 9.5 10 10.5 10.75 11 11.25 11.5 12 15 18 20 20.5 21 21.25 21.5 \
            21.6 21.65 21.7 21.75 21.8 21.85 21.9 21.95 22 25 28 30 35 \
   --metallicities 0.0001 0.001 0.0015 0.002 0.0025 0.005 0.01 0.015 0.02 0.025 0.03 \
-  --out bhns_scatter/calibration/sse_remnants_2.csv
+  --out population-synthesis-eccentric-bhns/calibration/sse_remnants_2.csv
 ```
 
 Each star is evolved alone to 100 Myr, with `NS_model=0`, `ECSNe_model=0`,
@@ -544,14 +615,35 @@ CCSN-to-system factor without recalculating it for this population.
 ## Phases
 
 0. **Remnant calibration.** Expanded isolated SSE grid reviewed; compare four fixed Z values with a 9–10 M_sun tertiary. Only Z = 0.03 retains the ~3.1 M_sun BH target with the unchanged inner proposal. Binary/triple survival (especially the tertiary NS kick) and other remnant prescriptions still need calibration.
-1. **Initial conditions and draw probability.** Weighted and density-free PopSyn modes implemented, with massive-star empirical fits and an explicit approximate triple construction. Full phase-space selection and population-model validation remain open under `sampling` above. Each case gets a unique MSE `--random_seed`; this is essential, because the default seed of 0 would give every run the same kicks.
+1. **Initial conditions and draw probability.** Weighted and density-free PopSyn modes are implemented. Sampling engines include direct phase-space proposals, the legacy empirical population, conditional empirical companions and actual MoeMults, with common-primary and sequential constructions where applicable. Full phase-space selection and population-model validation remain open under `sampling` above. Conditional engines are not parent-system rate normalizations. Each case gets a unique MSE `--random_seed`; this is essential, because the default seed of 0 would give every run the same kicks.
 2. **Survival (ZAMS → three compact objects).** Stop the run if any orbit has `e >= 1` after a supernova, or if a merger, common envelope, or collision happens first.
 3. **Post-SN secular check.** At the time the last compact object forms (t_CO), require:
    - 40° ≤ i_mut ≤ 140°, or ε_oct large enough for octupole-driven flips.
    - t_ZLK < t_1PN, so relativistic precession does not quench ZLK.
    - t_ZLK < t_end − t_CO.
-4. **Scattering window.** Stop when r_p,in < k·R_g, or when MSE raises `dynamical_instability` / `secular_breakdown` and switches to N-body. Save the history.
+4. **Secular/N-body channel.** For the current scientific target, follow an eccentric ZLK-driven BH–NS merger in the compact triple. Keep chaotic/scattering-triggered mergers as a separately labelled comparison channel. Record N-body transitions and use event-aware collision state where available; do not merge the mechanisms into one unexplained rate.
 5. **Rates and convergence.** Estimate `Y(D | Z) = P_draw(D | Z) * beta(D | Z)` using the observational target and rejection-normalized proposal above, then convert parent-system yields to rates with metallicity and delay-time weighting as appropriate. Enlarge the phase space until the added-shell contribution satisfies the declared convergence tolerance; report the restricted-region rate until that check is met.
+
+## Million-case execution
+
+Local `workload.run` and serial `workload.batch` are sufficient for pilots, but
+not for the planned million-case campaign. The scheduler, chunk, filesystem,
+ownership, timeout, retry and attempt-provenance requirements are intentionally
+tracked separately in [nyx_campaign/PLAN.md](nyx_campaign/PLAN.md).
+
+Before scaling, the campaign must define:
+
+- chunk size and Slurm array throttling from measured runtime and failure
+  distributions;
+- per-case hard timeout and job-level shutdown margin;
+- sharded result layout and compatible analysis lookup;
+- case ownership, duplicate-attempt protection and explicit retry policy;
+- frozen input/config/runtime provenance, including exact MSE source commits;
+- how technical outcomes and incomplete attempts enter rate bounds.
+
+No large-campaign implementation should silently substitute the serial batch
+runner for this plan, and `submit.sh` remains a non-submittable sketch until
+these decisions are implemented and piloted.
 
 ## Analytic stop conditions to implement (`physics/timescales.py`)
 
@@ -569,11 +661,13 @@ CCSN-to-system factor without recalculating it for this population.
 3. **ZLK on the main sequence.** It is active from t = 0: in the smoke test, e_in went 0.48 → 0.16 within 0.1 Myr. Expect stellar mergers, tides, and mass transfer long before any compact objects exist. Phase 2 has to handle this, and it biases which systems survive.
 4. **Inner separation is too small for the progenitors.** At a_in = 5–50 au, red supergiant radii (~5 au) mean Roche-lobe overflow or common envelope is almost certain at the low end. The final a_in will differ strongly from the initial value.
 5. **Remnant masses depend on interactions.** The earlier interacting 25/15/30 M_⊙ triple at Z = 0.02 gave three BHs (5.0, 3.5, 8.6 M_⊙). Isolated SSE instead gives 5.78/1.74/8.56 M_⊙ (BH/NS/BH): the old triple result was not an isolated initial–final mass relation. Defaults now target the isolated remnants tabulated above; interaction-driven changes still need study.
-6. **"Scattering" needs a definition.** For a 2.8 + 1.4 M_⊙ pair, the NS tidal radius (~15 km) lies inside the BH ISCO (~25 km), so the outcome is a plunge, not a tidal disruption. The physically distinct channels are:
+6. **"Scattering" is a separate mechanism.** For a 2.8 + 1.4 M_⊙ pair, the NS tidal radius (~15 km) lies inside the BH ISCO (~25 km), so the outcome is a plunge, not a tidal disruption. The physically distinct channels are:
    - (a) a ZLK-driven eccentric merger or GW capture, with r_p ≲ a few × 10 R_g;
    - (b) a genuinely chaotic three-body scattering after a supernova destabilises the triple. MSE detects this and switches to N-body.
 
-   We need to decide which channel(s) count as the target event.
+   During exploration, (a) is the primary target and (b) is retained only as a
+   separately classified sensitivity/comparison channel. The N-body origin
+   must be recorded before results from the two mechanisms are combined.
 7. **Stopping a run early.** Resolved: API mode (`evolution/runner.py`) loops over `evolve_model(t)` on a log-spaced grid and checks between steps. One case per process (`workload/run.py`) for crash isolation.
 8. **Run length.** The default `--tend` is 2e7 yr, which is too short for post-SN ZLK. The default here is 1e10 yr, bounded by `wall_time_max_s`.
 9. **Fly-bys.** On by default in MSE (cluster-like); `MSESettings.include_flybys=False` for field triples.
@@ -597,10 +691,10 @@ The focused hpreece grid was generated with:
 
 ```bash
 .venv/bin/python -m bhns_scatter.mse_interface.calibration \
-  --runtime-variant hpreece --runtime-directory bhns_scatter/.runtimes/hpreece \
+  --runtime-variant hpreece --runtime-directory population-synthesis-eccentric-bhns/.runtimes/hpreece \
   --masses 6.5 7 7.5 8 8.5 9 10 10.5 11 11.5 12 13 14 15 15.26 18 20 21 21.6 21.8 22 23 25 \
   --metallicities 0.01 0.02 0.03 \
-  --out bhns_scatter_data/results/hpreece_remnant_grid_v1/sse_remnants.csv
+  --out experiments/results/hpreece_remnant_grid_v1/sse_remnants.csv
 ```
 
 The grid's wrapper SHA256 was
@@ -620,6 +714,6 @@ three unresolved mergers, and one process timeout. None of the nine saved
 histories contained both a BH and NS; the timed-out and unresolved cases do
 not rule out unobserved episodes. No post-formation eccentricity plot was
 possible. Outputs are in
-`../bhns_scatter_data/results/moemults_bhns_diagnostic/`; this small conditional
+`../experiments/results/moemults_bhns_diagnostic/`; this small conditional
 sample cannot support a population rate or a reliable survival fraction.
 

@@ -1,6 +1,6 @@
 """Generate an indexed workload from JSON.
 
-python -m bhns_scatter.workload.generate --config bhns_scatter/configs/moemults_common.json
+python -m bhns_scatter.workload.generate --config configs/moemults_common.json
 """
 
 import argparse

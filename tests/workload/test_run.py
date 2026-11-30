@@ -8,7 +8,7 @@ from bhns_scatter.mse_interface.backend import mse_available
 from bhns_scatter.mse_interface.settings import MSESettings
 from bhns_scatter.sampling.phase_space import PhaseSpaceSampler, TripleInitialConditions
 from bhns_scatter.sampling.population import MoeDiStefanoPopulation, PopulationSampler
-from bhns_scatter.tests.evolution.test_runner import FakeBackend
+from tests.evolution.test_runner import FakeBackend
 from bhns_scatter.workload.manifest import Case, create_workload, generate_workload, write_workload
 from bhns_scatter.workload.run import main, result_path, run_workload_case
 
