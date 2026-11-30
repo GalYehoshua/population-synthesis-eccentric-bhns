@@ -1,0 +1,12 @@
+flowchart TD
+    P[Draw m1] --> C[Common primary]
+    P --> S[Sequential inner mass]
+    C --> C1[Draw two records relative to m1]
+    C1 --> C2[Sort records by period]
+    C2 --> C3[m2 = q1 m1; m3 = q2 m1]
+    S --> S1[m2 = q1 m1]
+    S1 --> S2[m3 = q2 * (m1+m2)]
+    S2 --> S3[Reject invalid outer hierarchy; never swap roles]
+    C3 --> K[Kepler conversion with hierarchical enclosed masses]
+    S3 --> K
+    K --> T[Complete stable triple at t=0]

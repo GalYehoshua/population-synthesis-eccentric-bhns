@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "output": "../../bhns_scatter_data/workloads/phase_space_200_e08",
+  "n_cases": 200,
+  "base_seed": 1,
+  "mode": "popsyn",
+  "mse_runtime": {
+    "variant": "hpreece",
+    "directory": "../.runtimes/hpreece"
+  },
+  "sampling": {
+    "engine": "phase_space",
+    "metallicity": 0.03,
+    "max_attempts": 10000,
+    "distributions": {
+      "m1": {"type": "uniform", "low": 21.6, "high": 22.0},
+      "m2": {"type": "uniform", "low": 10.5, "high": 11.5},
+      "m3": {"type": "uniform", "low": 9.0, "high": 10.0},
+      "a_in": {"type": "log_uniform", "low": 5.0, "high": 50.0},
+      "a_ratio": {"type": "uniform", "low": 10.0, "high": 30.0},
+      "e_in": {"type": "uniform", "low": 0.0, "high": 0.1},
+      "e_out": {"type": "uniform", "low": 0.0, "high": 0.6},
+      "i_in": {"type": "fixed", "value": 0.001},
+      "i_out": {"type": "isotropic_inclination", "low": 0.7, "high": 2.4},
+      "lan_in": {"type": "uniform", "low": 0.0, "high": 6.283185307179586},
+      "lan_out": {"type": "uniform", "low": 0.0, "high": 6.283185307179586},
+      "ap_in": {"type": "uniform", "low": 0.0, "high": 6.283185307179586},
+      "ap_out": {"type": "uniform", "low": 0.0, "high": 6.283185307179586},
+      "chi_bh": {"type": "uniform", "low": 0.0, "high": 0.99}
+    }
+  },
+  "run_settings": {
+    "mse": {
+      "end_time": 10000000000.0,
+      "n_steps": 2000,
+      "t_first": 10000.0,
+      "wall_time_max_s": 260.0
+    },
+    "check_zlk_viability": true,
+    "bhns_eccentricity_threshold": 0.8
+  }
+}

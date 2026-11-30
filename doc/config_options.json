@@ -1,0 +1,216 @@
+{
+    "_about": [
+        "Cheat sheet for bhns_scatter workflow configurations (schema_version 1). This file is NOT loadable as a config.",
+        "Syntax: <value> = placeholder, a|b = choose one, [x] = optional (default shown as '= ...'), [lo, hi] = two-number interval.",
+        "Units: masses Msun, periods days, a AU, times yr, angles rad, wall time s.",
+        "Relative paths inside a config resolve against the config file's directory.",
+        "Validate any config without writing anything: python -m bhns_scatter.workload.generate --config <file> --validate-only"
+    ],
+    "commands": {
+        "_cwd": "cd /home/mvpgalsy/PopulationSynthesis ; PY=.venv/bin/python",
+        "prepare_mse": "$PY -m bhns_scatter.mse_interface.prepare --destination bhns_scatter/.runtimes/<variant> [--variant hpreece|hammers = hpreece] [--jobs <int> = 2]",
+        "validate": "$PY -m bhns_scatter.workload.generate --config bhns_scatter/configs/<name>.json --validate-only",
+        "generate": "$PY -m bhns_scatter.workload.generate --config bhns_scatter/configs/<name>.json",
+        "run_one_case": "$PY -m bhns_scatter.workload.run --workload <workload_dir> --out <results_dir> [--case-id <int> = $SLURM_ARRAY_TASK_ID]",
+        "run_batch_serial": "$PY -m bhns_scatter.workload.batch --workload <workload_dir> --out <results_dir>",
+        "run_batch_detached": "nohup $PY -m bhns_scatter.workload.batch --workload <workload_dir> --out <results_dir> > <results_dir>/batch.log 2>&1 &",
+        "progress": "cat <results_dir>/batch_status.json ; ls <results_dir>/logs/",
+        "rates": "$PY -m bhns_scatter.analysis.rates --workload <workload_dir> --results <results_dir> [--success <outcome> ... = bhns_tidal_disruption]",
+        "calibrate_sse": "$PY -m bhns_scatter.mse_interface.calibration --masses <m> ... --metallicities <z> ... --out <file.csv> [--end-time <yr> = 1e8]",
+        "notebook": "edit RUNS in the setup cell of bhns_scatter/notebooks/moemults_exploration.ipynb, then Run All",
+        "tests": "$PY -m pytest bhns_scatter/tests -q"
+    },
+    "top_level": {
+        "schema_version": "1   (required)",
+        "output": "<path to workload dir>   (required; e.g. ../../bhns_scatter_data/workloads/<name>)",
+        "n_cases": "<int 1..2^31>   (required)",
+        "base_seed": "[<int >= 0> = 0]",
+        "mode": "[popsyn|weighted = popsyn]",
+        "mse_runtime": "[{...}]   see mse_runtime",
+        "sampling": "[{...}]   see sampling",
+        "run_settings": "[{...}]   see run_settings",
+        "population": "{...}   ONLY with mode=weighted (required there); see population_target",
+        "_rules": [
+            "mode=weighted => sampling.engine must be phase_space AND population must be given",
+            "mode=popsyn   => population must be absent (use sampling.engine=population for direct Moe&DiStefano draws)"
+        ]
+    },
+    "mse_runtime": {
+        "variant": "[hpreece|hammers = hpreece]",
+        "directory": "[<path> = <project>/mse for hpreece, <project>/hammers_mse for hammers]",
+        "_notes": [
+            "Directory must contain a built wrapper + libmse.so; SHA-256 fingerprints are recorded and re-verified before each case.",
+            "Recommended: build with prepare_mse and point to ../.runtimes/hpreece (relative to configs/)."
+        ]
+    },
+    "sampling": {
+        "engine": "[phase_space|population|empirical_companions|moemults = phase_space]",
+        "primary": "[<distribution> = {type: power_law, low: 8, high: 100, slope: -2.3}]   support within [0.1, 100]",
+        "construction": "[common_primary|sequential_inner_mass = common_primary]   sequential only for empirical_companions|moemults",
+        "metallicity": "[<float 1e-4..0.03> = 0.03]   same Z for all three stars",
+        "model": "[{...}]   engine-specific, see engines.*.model",
+        "limits": "[{...}]   post-construction cuts, see limits",
+        "distributions": "[{<name>: <distribution>}]   engine-specific, see engines.*.distributions",
+        "max_attempts": "[<int >= 1> = 10000]   construction attempts per accepted case",
+        "engines": {
+            "phase_space": {
+                "what": "independent proposal distributions (PhaseSpaceSampler); the only engine allowed with mode=weighted",
+                "model": "not allowed",
+                "distributions": {
+                    "m1": "= uniform [21.6, 22.0]   (or sampling.primary, not both)",
+                    "m2": "= uniform [10.5, 11.5]   (or q_in, not both)",
+                    "q_in": "<distribution>   replaces m2: m2 = q_in*m1",
+                    "m3": "= uniform [9.0, 10.0]",
+                    "a_in": "= log_uniform [5, 50] AU",
+                    "a_ratio": "= uniform [10, 30]   a_out/a_in, low must be > 1",
+                    "e_in": "= uniform [0, 0.1]   support within [0, 1)",
+                    "e_out": "= uniform [0, 0.6]   support within [0, 1)",
+                    "i_in": "= fixed 0.001 rad",
+                    "i_out": "= isotropic_inclination [0.7, 2.4] rad",
+                    "lan_in|lan_out|ap_in|ap_out": "= uniform [0, 2pi]",
+                    "chi_bh": "= uniform [0, 0.99]   BH spin applied at BH formation",
+                    "z1|z2|z3": "not allowed; use sampling.metallicity"
+                },
+                "t0_checks": "limits (if given) + MA01 stability"
+            },
+            "population": {
+                "what": "direct Moe & Di Stefano massive-star population draws (MoeDiStefanoPopulation + PopulationSampler)",
+                "primary": "must be power_law (mapped to primary_min/max/slope); otherwise set those in model",
+                "distributions": "not allowed",
+                "model": "keys of population_target, except metallicity (use sampling.metallicity)",
+                "t0_checks": "limits (if given) + MA01 stability"
+            },
+            "empirical_companions": {
+                "what": "conditional companions from the internal Moe&DiStefano fits (no occurrence factor)",
+                "primary_support": "[8, 100]",
+                "model": {
+                    "log_period_min": "[<float> = 1.0]   log10(P/day)",
+                    "log_period_max": "[<float> = 8.0]"
+                },
+                "distributions": "angles/spin only, see companion_angles",
+                "t0_checks": "P_in < P_out, masses in [0.1, 100], limits, MA01"
+            },
+            "moemults": {
+                "what": "conditional companions from MoeMults gen_mult (needs numba and NumPy < 2.4)",
+                "primary_support": "[0.8, 100] reference mass; sequential also needs m1+m2 <= 100",
+                "model": {
+                    "path": "[<path to best_fits.py> = <project>/MoeMults/best_fits.py]",
+                    "max_period_days": "[<float in (10^0.2, 1e8]> = 1e8]",
+                    "q_min": "[<float in [0.1, 0.3)> = 0.1]   0.3 is SINGULAR and rejected; for higher q use limits.q_inner / q_outer_reference"
+                },
+                "distributions": "angles/spin only, see companion_angles",
+                "t0_checks": "P_in < P_out, masses in [0.1, 100], limits, MA01"
+            }
+        },
+        "construction_options": {
+            "common_primary": "two companion draws relative to m1, sorted by period: m2 = q1*m1, m3 = q2*m1",
+            "sequential_inner_mass": "m2 = q1*m1, then m3 = q2*(m1+m2); redrawn if P_in >= P_out, never swapped"
+        },
+        "companion_angles": {
+            "_applies_to": "empirical_companions | moemults (only these keys allowed)",
+            "i_in": "= fixed 0.001",
+            "i_out": "= isotropic_inclination [0, pi]",
+            "lan_in|lan_out|ap_in|ap_out": "= uniform [0, 2pi]",
+            "chi_bh": "= uniform [0, 0.99]   support within [0, 1)"
+        }
+    },
+    "distribution_types": {
+        "fixed": "{\"type\": \"fixed\", \"value\": <x>}",
+        "uniform": "{\"type\": \"uniform\", \"low\": <lo>, \"high\": <hi>}   lo < hi",
+        "log_uniform": "{\"type\": \"log_uniform\", \"low\": <lo>, \"high\": <hi>}   0 < lo < hi",
+        "power_law": "{\"type\": \"power_law\", \"low\": <lo>, \"high\": <hi>, [\"slope\": <s> = -2.3]}   pdf ~ x^s",
+        "isotropic_inclination": "{\"type\": \"isotropic_inclination\", [\"low\": <rad> = 0], [\"high\": <rad> = pi]}   cos(i) uniform"
+    },
+    "limits": {
+        "_what": "post-construction cuts on the full triple; failing triples are redrawn. Omitted key = no cut.",
+        "inner_period_days": "[lo, hi]",
+        "outer_period_days": "[lo, hi]",
+        "q_inner": "[lo, hi]   m2/m1, hi <= 1",
+        "q_outer_reference": "[lo, hi]   m3/m1 (common_primary) or m3/(m1+m2) (sequential), hi <= 1",
+        "q_out": "[lo, hi]   m3/(m1+m2) regardless of construction",
+        "m1|m2|m3": "[lo, hi]   Msun",
+        "mutual_inclination": "[lo, hi]   rad within [0, pi]; e.g. ZLK window [0.698, 2.443]",
+        "tertiary_less_massive_than_primary": "[true|false = false]   requires m3 < m1"
+    },
+    "run_settings": {
+        "ns_radius_km": "[<float > 0> = 12.0]",
+        "spin_direction": "[inner_orbit|keep = inner_orbit]   BH spin along inner-orbit L at BH formation, or MSE's direction",
+        "check_zlk_viability": "[true|false = true]   one-time analytic ZLK filter at compact BH-NS triple -> zlk_inactive",
+        "zlk_window": "[[lo, hi] rad = [0.698, 2.443]]   40-140 deg",
+        "octupole_threshold": "[<float> = 0.01]   eps_oct above this bypasses the inclination test",
+        "circular_merger_e_max": "[<float in [0, 1)> = 0.1]   below: Foucart+18 fit, above: parabolic criterion",
+        "bhns_eccentricity_threshold": "[<float in [0, 1)> | null = null]   stop as bhns_eccentric when bound inner BH+NS has e > threshold (checkpoint-only)",
+        "compact_checkpoint_interval_yr": "[<float > 0> | null = null]   add checkpoints after an inner compact remnant is observed",
+        "event_aware_mergers": "[true|false = false]   classify collision using logged state; incomplete cases are merger_unresolved",
+        "mse": {
+            "end_time": "[<yr> = 1e10]",
+            "n_steps": "[<int >= 2> = 2000]   log-spaced checkpoints t_first..end_time",
+            "t_first": "[<yr> = 1e4]   0 < t_first < end_time",
+            "wall_time_max_s": "[<s> = 18000]   per case; exceeded -> wall_time (unresolved)",
+            "NS_model": "[0|1 = 0]   0: SSE, 1: Ye+19",
+            "ECSNe_model": "[<int> = 0]   see MSE docs",
+            "kick_distribution": "[0|1|2|3|4|5 = 1]   1: Maxwellian (NS/BH sigma), 2: BH momentum-conserving, 3: Fryer+12 fallback, 4: Giacobbo&Mapelli20; see MSE src/SNe.cpp",
+            "kick_sigma_NS_km_s": "[<float >= 0> = 265.0]",
+            "kick_sigma_BH_km_s": "[<float >= 0> = 50.0]",
+            "include_flybys": "[true|false = false]",
+            "verbose_flag": "[<int> = 0]",
+            "compact_collision_radius_factor": "[<float > 0> = 1.0]",
+            "runtime": "not allowed here; use top-level mse_runtime"
+        }
+    },
+    "population_target": {
+        "_what": "top-level 'population' for mode=weighted, or sampling.model for engine=population",
+        "metallicity": "[<float 1e-4..0.03> = 0.03]   (not allowed in sampling.model)",
+        "primary_min": "[<float> = 8.0]   8 <= min < max <= 100",
+        "primary_max": "[<float> = 100.0]",
+        "primary_slope": "[<float> = -2.3]",
+        "log_period_min": "[<float> = 1.0]   1 <= min < max <= 8",
+        "log_period_max": "[<float> = 8.0]",
+        "triple_fraction": "[<float in [0, 1]> | null = null]   null: Poisson(N=2) pre-stability occurrence",
+        "inner_inclination": "[<rad in [0, pi]> = 0.001]",
+        "spin_max": "[<float in (0, 1)> = 0.99]"
+    },
+    "outcomes": {
+        "disrupted": "an orbit became unbound (kick / mass loss)",
+        "early_merger": "stars merged before both compact objects formed",
+        "wrong_remnants": "inner compact pair is not BH + NS",
+        "bhns_eccentric": "bound inner BH+NS with e > bhns_eccentricity_threshold at a checkpoint",
+        "zlk_inactive": "analytic ZLK filter: inclination | timescale | 1pn_quenched",
+        "bhns_tidal_disruption": "target: NS tidally disrupted outside the BH",
+        "bhns_plunge": "BH-NS merger, NS swallowed whole",
+        "merger_unresolved": "collision/loss with insufficient information for event-aware classification; included in unresolved bounds",
+        "other_merger": "e.g. tertiary collides with an inner component",
+        "survived": "reached end_time",
+        "wall_time": "unresolved: per-case wall time exceeded",
+        "error": "unresolved: MSE error code"
+    },
+    "examples": {
+        "moemults_common_100_e09": "configs/moemults_common_100_e09.json",
+        "moemults_common": "configs/moemults_common.json",
+        "moemults_sequential": "configs/moemults_sequential.json",
+        "weighted": "configs/weighted.json",
+        "pilot_100_e08": "configs/moemults_common_100_e08.json",
+        "minimal_moemults_sketch": {
+            "schema_version": 1,
+            "output": "../../bhns_scatter_data/workloads/<name>",
+            "n_cases": 100,
+            "sampling": {
+                "engine": "moemults",
+                "primary": {
+                    "type": "fixed",
+                    "value": 21.8
+                },
+                "construction": "common_primary|sequential_inner_mass",
+                "model": {
+                    "q_min": 0.1
+                },
+                "limits": {
+                    "tertiary_less_massive_than_primary": true
+                }
+            },
+            "run_settings": {
+                "bhns_eccentricity_threshold": 0.8
+            }
+        }
+    }
+}

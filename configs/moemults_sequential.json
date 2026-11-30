@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "output": "../../bhns_scatter_data/workloads/moemults_sequential",
+  "n_cases": 100,
+  "base_seed": 1,
+  "mode": "popsyn",
+  "mse_runtime": {"variant": "hammers", "directory": "../../hammers_mse"},
+  "sampling": {
+    "engine": "moemults",
+    "primary": {"type": "uniform", "low": 21.6, "high": 22.0},
+    "construction": "sequential_inner_mass",
+    "metallicity": 0.03,
+    "model": {"path": "../../MoeMults/best_fits.py", "max_period_days": 100000000.0, "q_min": 0.1},
+    "limits": {
+      "inner_period_days": [10.0, 10000000.0],
+      "outer_period_days": [100.0, 100000000.0],
+      "q_inner": [0.1, 1.0],
+      "q_outer_reference": [0.1, 1.0],
+      "tertiary_less_massive_than_primary": true
+    }
+  }
+}

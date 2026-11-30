@@ -1,0 +1,10 @@
+flowchart TD
+    C[Versioned JSON configuration] --> V[Validate support and compatibility]
+    V --> P[Primary distribution]
+    P --> S[Selected companion engine]
+    S --> H[Selected hierarchy prescription]
+    H --> F[Selection cuts and MA01 stability]
+    F --> W[Indexed workload and resolved provenance]
+    W --> M[Verified hpreece or hammers worker]
+    M --> A[Existing conditional or weighted analysis]
+    F -->|reject within attempt budget| P

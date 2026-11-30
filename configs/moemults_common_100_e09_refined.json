@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "output": "../../bhns_scatter_data/workloads/moemults_common_100_e09_refined",
+  "n_cases": 100,
+  "base_seed": 1,
+  "mode": "popsyn",
+  "mse_runtime": {
+    "variant": "hpreece",
+    "directory": "../.runtimes/hpreece"
+  },
+  "sampling": {
+    "engine": "moemults",
+    "primary": {
+      "type": "fixed",
+      "value": 21.8
+    },
+    "construction": "common_primary",
+    "metallicity": 0.03,
+    "model": {
+      "path": "../../MoeMults/best_fits.py",
+      "max_period_days": 100000000.0,
+      "q_min": 0.1
+    },
+    "limits": {
+      "inner_period_days": [
+        10.0,
+        10000000.0
+      ],
+      "outer_period_days": [
+        100.0,
+        100000000.0
+      ],
+      "q_inner": [
+        0.3,
+        0.7
+      ],
+      "q_outer_reference": [
+        0.3,
+        1.0
+      ],
+      "tertiary_less_massive_than_primary": true
+    }
+  },
+  "run_settings": {
+    "mse": {
+      "end_time": 10000000000.0,
+      "n_steps": 2000,
+      "t_first": 10000.0,
+      "wall_time_max_s": 260.0
+    },
+    "check_zlk_viability": true,
+    "bhns_eccentricity_threshold": 0.9,
+    "compact_checkpoint_interval_yr": 10000.0,
+    "event_aware_mergers": true
+  }
+}

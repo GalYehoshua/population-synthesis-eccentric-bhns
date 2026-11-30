@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "output": "../../bhns_scatter_data/workloads/weighted_config",
+  "n_cases": 100,
+  "base_seed": 1,
+  "mode": "weighted",
+  "mse_runtime": {"variant": "hpreece", "directory": "../.runtimes/hpreece"},
+  "sampling": {"engine": "phase_space"},
+  "population": {"metallicity": 0.03},
+  "run_settings": {"mse": {"wall_time_max_s": 18000.0}}
+}
