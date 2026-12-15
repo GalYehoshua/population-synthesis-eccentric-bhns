@@ -263,12 +263,21 @@ class WorkflowConfig:
     sampler: InitialConditionSampler
     settings: RunSettings
     population: MoeDiStefanoPopulation | None
+    sampler_schedule: tuple[InitialConditionSampler, ...] | None = None
 
     def describe(self) -> dict:
+        if self.sampler_schedule is None:
+            sampling = _describe_sampler(self.sampler)
+        else:
+            sampling = {
+                "type": "round_robin",
+                "samplers": [_describe_sampler(sampler) for sampler in self.sampler_schedule],
+                "case_id_policy": "samplers[case_id % len(samplers)]",
+            }
         return {
             "schema_version": 1, "output": str(self.output), "n_cases": self.n_cases,
             "base_seed": self.base_seed, "mode": self.mode,
-            "sampling": _describe_sampler(self.sampler), "run_settings": self.settings.to_dict(),
+            "sampling": sampling, "run_settings": self.settings.to_dict(),
             "population": self.population.describe() if self.population is not None else None,
         }
 
@@ -276,6 +285,7 @@ class WorkflowConfig:
         return create_workload(
             self.output, self.n_cases, self.sampler, self.settings, mode=self.mode,
             population=self.population, base_seed=self.base_seed, configuration=self.describe(),
+            sampler_schedule=self.sampler_schedule,
         )
 
 
@@ -309,6 +319,19 @@ def read_config(path: str | Path) -> WorkflowConfig:
     if mode not in ("popsyn", "weighted"):
         raise ValueError("mode must be popsyn or weighted")
     sampling = dict(_object(data.get("sampling", {}), "sampling"))
+    metallicities = sampling.pop("metallicities", None)
+    if metallicities is not None:
+        if "metallicity" in sampling:
+            raise ValueError("Specify sampling.metallicity or sampling.metallicities, not both")
+        if not isinstance(metallicities, list) or not metallicities:
+            raise ValueError("sampling.metallicities must be a nonempty list of distinct values")
+        _finite_numbers({f"metallicity[{i}]": value for i, value in enumerate(metallicities)},
+                        "sampling")
+        if len(set(metallicities)) != len(metallicities):
+            raise ValueError("sampling.metallicities must be a nonempty list of distinct values")
+        if any(not c.SSE_METALLICITY_MIN <= value <= c.SSE_METALLICITY_MAX
+               for value in metallicities):
+            raise ValueError("SSE metallicities must be in [0.0001, 0.03]")
     if mode == "weighted" and sampling.get("engine", "phase_space") != "phase_space":
         raise ValueError("Weighted mode requires phase_space and the existing population target; "
                          "conditional companion engines have no validated weighting density")
@@ -321,7 +344,17 @@ def read_config(path: str | Path) -> WorkflowConfig:
         model["path"] = str(_path(model.get("path", str(_PROJECT / "MoeMults/best_fits.py")),
                                   path.parent, "MoeMults path"))
         sampling["model"] = model
-    sampler = _sampler(sampling)
+    if metallicities is None:
+        sampler = _sampler(sampling)
+        sampler_schedule = None
+    else:
+        if mode == "weighted":
+            raise ValueError("Weighted mode requires one sampler; metallicity schedules are PopSyn-only")
+        sampler_schedule = tuple(
+            _sampler({**sampling, "metallicity": metallicity})
+            for metallicity in metallicities
+        )
+        sampler = sampler_schedule[0]
     population = _population(data["population"]) if mode == "weighted" else None
     if population is not None:
         if not isinstance(sampler, PhaseSpaceSampler):
@@ -337,4 +370,6 @@ def read_config(path: str | Path) -> WorkflowConfig:
     directory = _path(runtime_spec.get("directory", str(default_directory)), path.parent, "MSE directory")
     runtime = MSERuntime.inspect(variant, directory)
     settings = replace(settings, mse=replace(settings.mse, runtime=runtime))
-    return WorkflowConfig(output, n_cases, base_seed, mode, sampler, settings, population)
+    return WorkflowConfig(
+        output, n_cases, base_seed, mode, sampler, settings, population, sampler_schedule,
+    )

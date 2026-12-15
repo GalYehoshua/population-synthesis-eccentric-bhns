@@ -10,7 +10,9 @@ from bhns_scatter.sampling.phase_space import PhaseSpaceSampler, TripleInitialCo
 from bhns_scatter.sampling.population import MoeDiStefanoPopulation, PopulationSampler
 from tests.evolution.test_runner import FakeBackend
 from bhns_scatter.workload.manifest import Case, create_workload, generate_workload, write_workload
-from bhns_scatter.workload.run import main, result_path, run_workload_case
+from bhns_scatter.workload.run import (
+    initialize_result_layout, iter_result_paths, main, result_path, run_workload_case,
+)
 
 SETTINGS = RunSettings(mse=MSESettings(end_time=1e8, n_steps=10))
 
@@ -46,6 +48,27 @@ def test_skips_finished_case(workload, tmp_path):
     run_workload_case(wdir, 0, tmp_path / "out", backend_factory=fake_factory(created))
     run_workload_case(wdir, 0, tmp_path / "out", backend_factory=fake_factory(created))
     assert len(created) == 1
+
+
+def test_sharded_results_preserve_legacy_lookup_contract(workload, tmp_path):
+    wdir, _ = workload
+    output = tmp_path / "out"
+    initialize_result_layout(output, shard_size=2)
+    paths = [
+        run_workload_case(wdir, case_id, output, backend_factory=fake_factory([]))
+        for case_id in range(3)
+    ]
+    assert paths == [result_path(output, case_id) for case_id in range(3)]
+    assert paths[0].parent.name == "shard_000000"
+    assert paths[2].parent.name == "shard_000001"
+    assert list(iter_result_paths(output)) == paths
+    assert len(list((output / "locks").glob("*.lock"))) == 2
+
+
+def test_result_layout_cannot_change_during_campaign(tmp_path):
+    initialize_result_layout(tmp_path, shard_size=10)
+    with pytest.raises(ValueError, match="does not match"):
+        initialize_result_layout(tmp_path, shard_size=20)
 
 
 @pytest.mark.parametrize("mode", ["popsyn", "weighted"])

@@ -30,6 +30,15 @@ def test_generates_requested_number(sampler):
     assert [c.case_id for c in cases] == list(range(5))
 
 
+def test_failed_generation_does_not_publish_partial_workload(tmp_path, sampler, monkeypatch):
+    monkeypatch.setattr(sampler, "sample", lambda rng: (_ for _ in ()).throw(RuntimeError("stop")))
+    output = tmp_path / "workload"
+    with pytest.raises(RuntimeError, match="stop"):
+        create_workload(output, 1, sampler, RunSettings())
+    assert not output.exists()
+    assert not list(tmp_path.glob(".workload.generating-*"))
+
+
 def test_reproducible(sampler):
     assert generate_workload(3, sampler, base_seed=1) == generate_workload(3, sampler, base_seed=1)
 

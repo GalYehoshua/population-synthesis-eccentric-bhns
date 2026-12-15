@@ -81,6 +81,34 @@ def test_conditional_config_roundtrip(tmp_path, spec, construction):
     assert all(c.initial_conditions.masses[2] < 21.8 for c in read_workload(config.output)[0])
 
 
+def test_round_robin_metallicity_schedule_is_reproducible_and_provenanced(tmp_path, spec):
+    spec["n_cases"] = 5
+    spec["sampling"] = {
+        "engine": "phase_space",
+        "metallicities": [0.03, 0.018, 0.002],
+    }
+    config = read_config(write_config(tmp_path, spec))
+    info = config.generate()
+    cases, _ = read_workload(config.output)
+    assert [case.initial_conditions.metallicities for case in cases] == [
+        (0.03,) * 3, (0.018,) * 3, (0.002,) * 3, (0.03,) * 3, (0.018,) * 3,
+    ]
+    assert info["sampler"]["type"] == "round_robin"
+    assert len(info["sampler"]["samplers"]) == 3
+    assert info["configuration"]["sampling"] == info["sampler"]
+
+
+@pytest.mark.parametrize("change,message", [
+    ({"metallicity": 0.02, "metallicities": [0.03, 0.002]}, "not both"),
+    ({"metallicities": []}, "nonempty list"),
+    ({"metallicities": [0.03, 0.03]}, "distinct"),
+])
+def test_invalid_metallicity_schedules_fail_early(tmp_path, spec, change, message):
+    spec["sampling"] = change
+    with pytest.raises(ValueError, match=message):
+        read_config(write_config(tmp_path, spec))
+
+
 @pytest.mark.parametrize("engine", ["population", "empirical_companions"])
 @pytest.mark.parametrize("override", [False, True])
 def test_default_primary_window_does_not_narrow_model_support(tmp_path, spec, engine, override):
@@ -181,6 +209,17 @@ def test_validate_only_does_not_generate(tmp_path, spec, capsys):
     main(["--config", str(write_config(tmp_path, spec)), "--validate-only"])
     assert json.loads(capsys.readouterr().out)["n_cases"] == 2
     assert not (tmp_path / "workload").exists()
+
+
+def test_verify_workload_checks_existing_manifest_provenance(tmp_path, spec, capsys):
+    path = write_config(tmp_path, spec)
+    config = read_config(path)
+    config.generate()
+    main(["--config", str(path), "--verify-workload"])
+    assert json.loads(capsys.readouterr().out)["n_cases"] == 2
+    (config.output / "manifest.idx").write_bytes(b"short")
+    with pytest.raises(ValueError, match="index is incomplete"):
+        main(["--config", str(path), "--verify-workload"])
 
 
 @pytest.mark.parametrize("threshold", [None, 0.8])

@@ -9,7 +9,8 @@ from dataclasses import asdict, dataclass, is_dataclass
 from inspect import isfunction
 from itertools import chain
 from pathlib import Path
-from typing import Iterable, Iterator, List, Tuple
+from tempfile import TemporaryDirectory
+from typing import Iterable, Iterator, List, Sequence, Tuple
 
 import numpy as np
 
@@ -54,6 +55,7 @@ class Case:
 def iter_workload(
     n_cases: int, sampler: InitialConditionSampler, base_seed: int = 0,
     *, mode: str = "popsyn", population: MoeDiStefanoPopulation | None = None,
+    sampler_schedule: Sequence[InitialConditionSampler] | None = None,
 ) -> Iterator[Case]:
     """Constant-memory generation; case i depends only on (base_seed, i).
 
@@ -65,15 +67,20 @@ def iter_workload(
     if mode not in ("popsyn", "weighted"):
         raise ValueError("mode must be 'popsyn' or 'weighted'")
     if mode == "weighted":
-        if population is None or not isinstance(sampler, PhaseSpaceSampler):
+        if (population is None or not isinstance(sampler, PhaseSpaceSampler)
+                or sampler_schedule is not None):
             raise ValueError("Weighted mode needs a PhaseSpaceSampler and a population target")
         population.validate_proposal(sampler)
     elif population is not None:
         raise ValueError("For direct PopSyn use PopulationSampler(population), not a weighting target")
+    schedule = tuple(sampler_schedule) if sampler_schedule is not None else (sampler,)
+    if not schedule:
+        raise ValueError("A sampler schedule must contain at least one sampler")
     seed_offset = int(np.random.SeedSequence(base_seed).generate_state(1)[0]) & 0x7FFFFFFF
     for case_id in range(n_cases):
         child = np.random.SeedSequence(base_seed, spawn_key=(case_id,))
-        result = sampler.sample(np.random.default_rng(child))
+        case_sampler = schedule[case_id % len(schedule)]
+        result = case_sampler.sample(np.random.default_rng(child))
         q0 = None
         target = None
         if mode == "weighted":
@@ -98,9 +105,13 @@ def iter_workload(
 def generate_workload(
     n_cases: int, sampler: InitialConditionSampler, base_seed: int = 0,
     *, mode: str = "popsyn", population: MoeDiStefanoPopulation | None = None,
+    sampler_schedule: Sequence[InitialConditionSampler] | None = None,
 ) -> List[Case]:
     """In-memory convenience; use create_workload for large PopSyn batches."""
-    return list(iter_workload(n_cases, sampler, base_seed, mode=mode, population=population))
+    return list(iter_workload(
+        n_cases, sampler, base_seed, mode=mode, population=population,
+        sampler_schedule=sampler_schedule,
+    ))
 
 
 def write_workload(
@@ -188,18 +199,49 @@ def create_workload(
     settings: RunSettings, *, mode: str = "popsyn",
     population: MoeDiStefanoPopulation | None = None, base_seed: int = 0,
     configuration: dict | None = None,
+    sampler_schedule: Sequence[InitialConditionSampler] | None = None,
 ) -> dict:
     """One entry point for weighted proposals and density-free PopSyn."""
+    directory = Path(directory)
+    if directory.exists():
+        if not directory.is_dir() or any(directory.iterdir()):
+            raise FileExistsError(f"Workload already exists at {directory}; choose a new directory")
+    directory.parent.mkdir(parents=True, exist_ok=True)
+    schedule = tuple(sampler_schedule) if sampler_schedule is not None else None
+    if schedule is not None:
+        if not schedule:
+            raise ValueError("A sampler schedule must contain at least one sampler")
+        descriptions = [_describe_sampler(item) for item in schedule]
+        sampler_description = {
+            "type": "round_robin",
+            "samplers": descriptions,
+            "case_id_policy": "samplers[case_id % len(samplers)]",
+        }
+    else:
+        sampler_description = _describe_sampler(sampler)
     metadata = {
-        "mode": mode, "base_seed": base_seed, "sampler": _describe_sampler(sampler),
+        "mode": mode, "base_seed": base_seed, "sampler": sampler_description,
         "population": population.describe() if population is not None else None,
     }
     if configuration is not None:
         metadata["configuration"] = configuration
-    write_workload(
-        directory, iter_workload(n_cases, sampler, base_seed, mode=mode, population=population),
-        settings, metadata=metadata,
-    )
+    with TemporaryDirectory(prefix=f".{directory.name}.generating-", dir=directory.parent) as temporary:
+        staging = Path(temporary)
+        write_workload(
+            staging, iter_workload(
+                n_cases, sampler, base_seed, mode=mode, population=population,
+                sampler_schedule=schedule,
+            ),
+            settings, metadata=metadata,
+        )
+        if directory.exists():
+            try:
+                directory.rmdir()
+            except OSError as exc:
+                raise FileExistsError(
+                    f"Workload was created or modified concurrently at {directory}",
+                ) from exc
+        staging.replace(directory)
     return read_sampling_metadata(directory)
 
 
