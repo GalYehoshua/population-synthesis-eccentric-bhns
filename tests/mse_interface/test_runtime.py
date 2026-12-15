@@ -12,6 +12,7 @@ from bhns_scatter.mse_interface.settings import MSESettings
 
 PROJECT = Path(__file__).resolve().parents[3]
 REPOSITORY = PROJECT / "population-synthesis-eccentric-bhns"
+HAMMERS_RUNTIME = PROJECT / "hammers_mse"
 
 
 def test_missing_library_never_falls_back_to_installed_mse(tmp_path):
@@ -21,7 +22,9 @@ def test_missing_library_never_falls_back_to_installed_mse(tmp_path):
 
 
 def test_runtime_identity_roundtrip_and_wrapper_change():
-    runtime = MSERuntime.inspect("hammers", PROJECT / "hammers_mse")
+    if not (HAMMERS_RUNTIME / "libmse.so").is_file():
+        pytest.skip("Provision the hammers native runtime")
+    runtime = MSERuntime.inspect("hammers", HAMMERS_RUNTIME)
     settings = MSESettings(runtime=runtime)
     assert MSESettings.from_dict(settings.to_dict()) == settings
     wrong = replace(runtime, wrapper_sha256="changed")
@@ -30,8 +33,10 @@ def test_runtime_identity_roundtrip_and_wrapper_change():
 
 
 def test_runtime_import_leaves_python_search_path_unchanged():
+    if not (HAMMERS_RUNTIME / "libmse.so").is_file():
+        pytest.skip("Provision the hammers native runtime")
     before = list(sys.path)
-    MSERuntime.inspect("hammers", PROJECT / "hammers_mse").load()
+    MSERuntime.inspect("hammers", HAMMERS_RUNTIME).load()
     assert before == sys.path
 
 

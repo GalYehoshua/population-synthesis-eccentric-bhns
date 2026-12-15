@@ -18,10 +18,24 @@ PROJECT = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture
-def spec():
+def spec(tmp_path):
+    runtime = tmp_path / "runtime"
+    runtime.mkdir()
+    (runtime / "mse.py").write_text(
+        "class MSE:\n"
+        "    log = []\n"
+        "    def add_particles(self, particles): pass\n"
+        "    def evolve_model(self, end_time): pass\n"
+        "    def reset(self): pass\n"
+        "class Particle: pass\n"
+        "class Tools:\n"
+        "    @staticmethod\n"
+        "    def create_fully_nested_multiple(*args, **kwargs): return []\n"
+    )
+    (runtime / "libmse.so").write_bytes(b"test-native-runtime")
     return {
         "schema_version": 1, "output": "workload", "n_cases": 2, "base_seed": 3,
-        "mse_runtime": {"variant": "hammers", "directory": str(PROJECT / "hammers_mse")},
+        "mse_runtime": {"variant": "hammers", "directory": str(runtime)},
         "sampling": {"engine": "phase_space"},
     }
 
@@ -110,7 +124,6 @@ def test_invalid_configuration_fails_before_output_creation(tmp_path, spec, chan
 
 
 def test_config_paths_relative_to_config_not_cwd(tmp_path, spec, monkeypatch):
-    spec["mse_runtime"]["directory"] = str(PROJECT / "hammers_mse")
     path = write_config(tmp_path, spec)
     monkeypatch.chdir("/")
     config = read_config(path)

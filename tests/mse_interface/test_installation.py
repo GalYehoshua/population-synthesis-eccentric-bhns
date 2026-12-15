@@ -38,12 +38,16 @@ def test_rejects_namespace_or_unrelated_mse_package(monkeypatch):
 
 
 def test_import_does_not_change_python_search_path():
+    if not mse_available():
+        pytest.skip("Install the packaged MSE runtime")
     before = list(sys.path)
     load_mse()
     assert sys.path == before
 
 
 def test_mse_installed_distribution_contains_api_and_library():
+    if not mse_available():
+        pytest.skip("Install the packaged MSE runtime")
     distribution = importlib.metadata.distribution("mse-stellar-evolution")
     mse = load_mse()
     assert Path(mse.__file__).resolve() == Path(
@@ -53,6 +57,8 @@ def test_mse_installed_distribution_contains_api_and_library():
 
 
 def test_installed_mse_runs_outside_checkout(tmp_path):
+    if not mse_available():
+        pytest.skip("Install the packaged MSE runtime")
     subprocess.run(
         [
             sys.executable, "-I", "-c",

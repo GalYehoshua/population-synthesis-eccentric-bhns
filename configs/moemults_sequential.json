@@ -4,7 +4,7 @@
   "n_cases": 100,
   "base_seed": 1,
   "mode": "popsyn",
-  "mse_runtime": {"variant": "hammers", "directory": "../../hammers_mse"},
+  "mse_runtime": {"variant": "hammers", "directory": "../.runtimes/hammers"},
   "sampling": {
     "engine": "moemults",
     "primary": {"type": "uniform", "low": 21.6, "high": 22.0},

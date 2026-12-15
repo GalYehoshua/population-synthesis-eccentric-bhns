@@ -9,21 +9,29 @@
 - Point example configs, Makefile defaults, notebook input/output paths and
   usage documentation at the new location. Existing run metadata retains its
   original generation path as historical provenance.
-- Directory migration is not complete in the repository yet: the current
-  Makefile, example configuration outputs and parts of the documentation still
-  contain `bhns_scatter`/`bhns_scatter_data` paths. Do not treat those physical
-  paths as authoritative until the migration is applied and tested.
+- The directory/package migration is implemented: importable Python code lives
+  under `bhns_scatter/`; Makefile defaults, configurations, notebooks and user
+  documentation use `configs/`, `.runtimes/`, `tests/`, `notebooks/` and sibling
+  `experiments/` paths. Native execution uses Linux/POSIX locking and tooling.
+- Platform awareness is explicit:
+  - Linux is the native production and validation environment for MSE builds
+    and Nyx. Do not
+    copy a Linux `libmse.so` into a Windows process or treat the Windows
+    artifact-independent result as native-physics validation.
+  - Runtime provenance must record the platform, compiler/toolchain and MSE
+    wrapper/library fingerprints. A one-case end-to-end run is required on the
+    target platform before campaign calibration.
 - Keep two deliberate names:
   - project/repository directory and distribution:
     `population-synthesis-eccentric-bhns`;
   - Python import package: `bhns_scatter`.
   A shorter import namespace is normal and avoids renaming every internal import
   merely because the checkout has a descriptive hyphenated directory name.
-- Bridge the names with explicit Python packaging, not `PYTHONPATH`, directory
-  symlinks or repeated `sys.path` mutation. Move the importable source and
-  `__init__.py` into a real `bhns_scatter/` subdirectory, leave configs, docs,
-  notebooks, tests and build/runtime files around it, add `pyproject.toml`, and
-  install the repository with `pip install -e .` (or its non-editable equivalent).
+- The names are bridged with explicit Python packaging, not `PYTHONPATH`,
+  directory symlinks or `sys.path` mutation. Importable source and
+  `__init__.py` live in `bhns_scatter/`; configs, docs, notebooks, tests and
+  build/runtime files remain around it. `pyproject.toml` provides the editable
+  install and package discovery.
   Commands then use the stable `python -m bhns_scatter...` namespace regardless
   of the checkout directory name.
 - Validate the migrated runs, path overrides, and a small end-to-end workflow
@@ -76,23 +84,75 @@ physics, and new absolute-rate normalization are outside this change. The
 construction interface should avoid baking in a particular mass reference, but
 the evolved initial conditions remain triples.
 
-Repository preflight found that `../mse` currently has neither an adjacent
-native library nor packaging files; `../hammers_mse` has both. Do not equate
-the installed `mse` distribution with hpreece without verifying its source.
-The installed wrapper on this machine matched hammers during implementation.
-An isolated hpreece runtime has now been built under `.runtimes/hpreece`, without
-changing either external checkout.
+Repository preflight found that neither `../mse` nor `../hammers_mse` currently
+has an adjacent native library or packaging metadata. Do not equate an installed
+`mse` distribution with either checkout without verifying its source. Prepare an
+isolated hpreece or hammers runtime under `.runtimes/<variant>` without changing
+either external checkout.
 
 The workflow is implemented. See [configuration usage](doc/configuration.md),
 [common-primary example](configs/moemults_common.json),
 [sequential example](configs/moemults_sequential.json), and
 [unchanged weighted-model example](configs/weighted.json).
 
-Validation: 264 tests passed across sampling, workload, MSE interface, analysis,
-and evolution, including fresh-process native checks and configured CLI
-generation/execution/analysis for both MoeMults prescriptions and weighted mode.
-That result predates the directory/package migration above and must be repeated
-after the path and import changes.
+Post-migration packaging was verified on Python 3.14: `pip check` reports no
+broken requirements and the editable import resolves to the new
+`bhns_scatter/` source directory.
+
+### WSL native-runtime validation
+
+Ubuntu on WSL 2 with Python 3.14.4, GCC/G++ 15.2 and gfortran 15.2 built the
+hpreece runtime successfully. The isolated runtime is at WSL path
+`/root/PopSyn/code/population-synthesis-eccentric-bhns/.runtimes/hpreece`.
+Its wrapper SHA-256 is
+`0d3ae8a3c806a390b0c6f5696de42c9982e9b78a017af4fe8bf59ab3a8d15fc2`
+and native-library SHA-256 is
+`67a6418bf7a8fa15faf5988e8a6926d9350af3c3f31298d15355947baff9c19f`.
+
+The WSL Linux suite completed with 338 passing and 32 skipped tests. The
+remaining skips require an additional hammers runtime or a separately packaged
+installed MSE distribution. A real hpreece E2E case from
+`moemults_bhns_diagnostic` completed with an `early_merger` at simulation time
+606.36 yr and wall time about 0.18 s.
+
+### Loop versus direct-MSE performance
+
+`bhns_scatter.workload.benchmark` runs one workload case in a fresh process:
+
+- `--mode loop` executes the production checkpoint/stop/check logic;
+- `--mode direct` calls `MSEBackend.evolve(end_time)` once and records the
+  resulting event flags, but intentionally does not classify or assign events
+  incrementally.
+
+On the 10 diagnostic ICs, the first production-loop batch took 338.20 s total,
+including one 260 s process timeout. A direct-MSE diagnostic run took 602.34 s
+total. Individual cases were mixed, and repeated N-body runs showed material
+runtime variation with the same physical inputs. Direct case 1 hit the 260 s
+limit where every observed loop run stopped in a much shorter time. Treat these
+numbers as a coarse profile, not a stable speedup factor. More importantly,
+direct evolution continues after events that the pipeline would classify and
+cannot perform formation-time BH-spin assignment, checkpoint eccentricity stops,
+compact-triple ZLK checks or event-aware early classification. Keep the
+production loop. Post-process direct logs only as a diagnostic, never as the
+campaign execution path.
+
+### Evolution end-time calibration
+
+All nine cases that completed at \(10^{10}\) yr terminated by about
+\(8.68\times10^6\) yr. Repeating those ICs at \(10^8\) yr with approximately
+333 geometric checkpoints per decade preserved all outcome classes; reported
+stop times changed only with the checkpoint sequence. At \(10^7\) yr one of the
+nine cases changed from `disrupted` to `early_merger`, demonstrating sensitivity
+to the altered checkpoint path. Case 3 timed out at 260 s before the result
+could be classified in either long-horizon mode.
+
+Use \(10^8\) yr and proportionally reduced `n_steps` only for this early
+diagnostic phase space. Keep \(10^{10}\) yr as the production baseline until a
+sample of surviving compact triples is available: the current diagnostic
+contains no compact-triple/BH-spin-assignment event, so it cannot calibrate the
+late ZLK/GW tail. Fix the logarithmic checkpoint density independently of the
+horizon before comparing run times or changing `n_steps`; changing the horizon
+and checkpoint grid can alter a chaotic trajectory.
 
 The local MSE checkout identities used for the comparison are hpreece commit
 `4eebdf11899222f4e0afc4293557c234a0e6602b` and hammers commit
@@ -105,15 +165,16 @@ production campaign.
 
 ```bash
 cd PopSyn/code/population-synthesis-eccentric-bhns
-python3.11 -m venv .venv
+python3.14 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/pip install -e .
 .venv/bin/python -m pytest tests
 ```
 
 Run installation from the `population-synthesis-eccentric-bhns/` project
-directory after the source has moved into `bhns_scatter/` and `pyproject.toml`
-has been added. Use an editable install during development; the filesystem
+directory. Python 3.14 is the preferred baseline; 3.11-3.14 are supported,
+while 3.15 is excluded because the NumPy < 2.4/MoeMults compatibility constraint
+does not have a wheel-based installation on 3.15. Use an editable install during development; the filesystem
 checkout name and `bhns_scatter` import name then no longer need to match.
 Requirements include Numba for actual
 MoeMults and NumPy < 2.4 because the unmodified external source uses `np.trapz`.
@@ -132,9 +193,9 @@ the source checkout, then generate a workload:
 ```
 
 Preparation refuses to overwrite an existing destination; use a new directory
-after source changes and update the configuration. The prebuilt hammers
-checkout can be selected directly, or built into its own isolated runtime.
-Generation and workers never compile or fall back to another MSE.
+after source changes and update the configuration. Build hammers into a separate
+isolated runtime with `--variant hammers`. Generation and workers never compile
+or fall back to another MSE.
 The older Python API continues to use installed `import mse` when no runtime
 is explicitly supplied. Neither route changes `sys.path`.
 
@@ -177,18 +238,18 @@ settings = RunSettings()
 
 # Targeted channel exploration, with population weights and draw probability:
 create_workload(
-    "experiments/workloads/weighted", 10_000, PhaseSpaceSampler(), settings,
+    "../experiments/workloads/weighted", 10_000, PhaseSpaceSampler(), settings,
     mode="weighted", population=population, base_seed=1,
 )
 
 # Direct PopSyn from the same empirical construction, with no density evaluation:
 create_workload(
-    "experiments/workloads/popsyn", 1_000_000, PopulationSampler(population), settings,
+    "../experiments/workloads/popsyn", 1_000_000, PopulationSampler(population), settings,
     mode="popsyn", base_seed=1,
 )
 
 # Alternatively use ANY configured PhaseSpaceSampler in PopSyn mode:
-# create_workload("experiments/workloads/prior", 100_000, PhaseSpaceSampler(), settings,
+# create_workload("../experiments/workloads/prior", 100_000, PhaseSpaceSampler(), settings,
 #                 mode="popsyn", base_seed=1)
 ```
 
@@ -228,9 +289,9 @@ effective sample size and yield per parent system.
 Both use the same MSE runner and result format:
 
 ```bash
-sbatch --array=0-9999 --wrap ".venv/bin/python -m bhns_scatter.workload.run --workload experiments/workloads/weighted --out experiments/results/weighted"
+sbatch --array=0-9999 --wrap ".venv/bin/python -m bhns_scatter.workload.run --workload ../experiments/workloads/weighted --out ../experiments/results/weighted"
 .venv/bin/python -m bhns_scatter.analysis.rates \
-  --workload experiments/workloads/weighted --results experiments/results/weighted
+  --workload ../experiments/workloads/weighted --results ../experiments/results/weighted
 ```
 
 For PopSyn, change the workload/result paths and array size, not the runner.
@@ -392,7 +453,7 @@ from bhns_scatter.workload.manifest import create_workload
 
 for z in EXPLORATION_METALLICITIES:
     sampler = PhaseSpaceSampler(distributions=default_distributions(metallicity=z))
-    create_workload(f"experiments/workloads/z_{z:g}", 10_000, sampler, RunSettings(),
+    create_workload(f"../experiments/workloads/z_{z:g}", 10_000, sampler, RunSettings(),
                     mode="popsyn", base_seed=1)
 
 # Optional wider tertiary range, at a selected fixed Z:
@@ -418,7 +479,7 @@ To reproduce the table:
   --masses 8 8.5 9 9.5 10 10.5 10.75 11 11.25 11.5 12 15 18 20 20.5 21 21.25 21.5 \
            21.6 21.65 21.7 21.75 21.8 21.85 21.9 21.95 22 25 28 30 35 \
   --metallicities 0.0001 0.001 0.0015 0.002 0.0025 0.005 0.01 0.015 0.02 0.025 0.03 \
-  --out population-synthesis-eccentric-bhns/calibration/sse_remnants_2.csv
+  --out calibration/sse_remnants_2.csv
 ```
 
 Each star is evolved alone to 100 Myr, with `NS_model=0`, `ECSNe_model=0`,
@@ -645,6 +706,64 @@ No large-campaign implementation should silently substitute the serial batch
 runner for this plan, and `submit.sh` remains a non-submittable sketch until
 these decisions are implemented and piloted.
 
+### 40k local exploration campaign
+
+`configs/moemults_exploration_40k_e09.json` defines the first local exploration:
+40,000 accepted MoeMults systems; a \(M^{-2.3}\) primary on 20–30 \(M_\odot\);
+common-primary construction at Z=0.03; \(e_{\rm BHNS}>0.9\); event-aware
+mergers; \(10^8\) yr; 1334 geometric checkpoints; 260 s wall time; 10 workers;
+and full result histories.
+
+Run:
+
+```bash
+make generate NAME=moemults_exploration_40k_e09
+make parallel NAME=moemults_exploration_40k_e09 WORKERS=10
+```
+
+The parallel runner submits case IDs in ascending order but completion is
+out of order. `batch_status.json` is written atomically after every transition.
+On restart it validates each existing case file and queues only missing cases.
+Cases left in `running` state by an interrupted coordinator are rerun. Completed
+cases are not rerun, and `process_timeout` / `worker_failed` cases are retained as
+explicit `retry_candidates.json` entries rather than silently retried. A
+per-case POSIX lock protects against an orphaned worker and a resumed process
+executing the same case concurrently.
+
+After the first pass, create a separate, longer-timeout workload:
+
+```bash
+make retry-workload \
+  NAME=moemults_exploration_40k_e09 \
+  RETRY_NAME=moemults_exploration_40k_e09_retry \
+  RETRY_TIMEOUT=1800
+make parallel NAME=moemults_exploration_40k_e09_retry WORKERS=10
+```
+
+The retry workload preserves original ICs and MSE seeds but reassigns contiguous
+retry case IDs. `retry_map.json` maps them to source IDs, and the increased wall
+time is persisted as a different configuration for provenance. Results from the
+retry workload must not be silently mixed with the 260 s baseline.
+
+At the observed diagnostic size of roughly 0.19 MB per result, retaining full
+histories implies about 7–8 GB for 40,000 cases, with a conservative 10 GB
+budget including indexes, logs and status/retry data. Reserve at least 12 GB of
+free disk before launch.
+
+Interesting cases can be replayed separately at low priority with effectively
+no wall limit (`10^12 s`) and MSE event plots:
+
+```bash
+make replay-cases \
+  NAME=moemults_exploration_40k_e09 \
+  CASE_IDS="1247 1413 3215" \
+  RESULTS=../experiments/results/moemults_exploration_40k_e09_interesting_replay
+```
+
+Each case gets `replay_result.json`, `events.json`, `mse_events.pdf` and
+`mse_history.pdf`. Replay output is a separate scientific variant and is not
+merged into the original 260 s campaign results.
+
 ## Analytic stop conditions to implement (`physics/timescales.py`)
 
 - t_ZLK ≈ (8/15π) · (M_tot/m3) · (P_out²/P_in) · (1−e_out²)^{3/2}
@@ -691,10 +810,10 @@ The focused hpreece grid was generated with:
 
 ```bash
 .venv/bin/python -m bhns_scatter.mse_interface.calibration \
-  --runtime-variant hpreece --runtime-directory population-synthesis-eccentric-bhns/.runtimes/hpreece \
+  --runtime-variant hpreece --runtime-directory .runtimes/hpreece \
   --masses 6.5 7 7.5 8 8.5 9 10 10.5 11 11.5 12 13 14 15 15.26 18 20 21 21.6 21.8 22 23 25 \
   --metallicities 0.01 0.02 0.03 \
-  --out experiments/results/hpreece_remnant_grid_v1/sse_remnants.csv
+  --out ../experiments/results/hpreece_remnant_grid_v1/sse_remnants.csv
 ```
 
 The grid's wrapper SHA256 was

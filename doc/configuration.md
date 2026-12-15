@@ -65,7 +65,7 @@ check, then wall time.
 ### Make shortcuts
 
 The [Makefile](../Makefile) wraps the existing command-line tools. From
-`PopulationSynthesis`, run `make -C population-synthesis-eccentric-bhns` to see help. It starts no
+`PopSyn/code`, run `make -C population-synthesis-eccentric-bhns` to see help. It starts no
 simulations by default.
 
 ```bash
@@ -82,11 +82,12 @@ make -C population-synthesis-eccentric-bhns test TESTS="tests/sampling tests/wor
 `NAME` chooses default config, workload and result paths; it does not change the
 JSON's `output`. Ensure that output matches `WORKLOAD`. Override `CONFIG`,
 `WORKLOAD`, or `RESULTS` for other layouts. All relative paths, including a custom
-`PYTHON`, are relative to `PopulationSynthesis`, regardless of where make is
-invoked. You can also run `make` directly inside `bhns_scatter`.
+`PYTHON`, are relative to `population-synthesis-eccentric-bhns`, regardless of
+where make is invoked. You can also run `make` directly inside the project root.
 
-The code and configs remain in `bhns_scatter/`; generated data lives in the
-sibling `experiments/workloads/` and `experiments/results/`
+The Python package is `bhns_scatter/`; configs, docs and notebooks remain
+outside it in the project root. Generated data lives in the sibling
+`../experiments/workloads/` and `../experiments/results/`
 directories. Configuration `output` paths are relative to the config file, so
 the examples use `../../experiments/workloads/<name>`. Existing migrated
 runs retain their original recorded generation path as historical provenance;
@@ -103,7 +104,7 @@ build directory. There are deliberately no cleanup or overwrite targets.
 
 ### Direct commands
 
-From `PopulationSynthesis` with Python 3.11:
+From `population-synthesis-eccentric-bhns` with Python 3.14:
 
 ```bash
 .venv/bin/python -m pip install -r requirements.txt
@@ -114,11 +115,11 @@ From `PopulationSynthesis` with Python 3.11:
 .venv/bin/python -m bhns_scatter.workload.generate \
   --config configs/moemults_common.json
 .venv/bin/python -m bhns_scatter.workload.run \
-  --workload experiments/workloads/moemults_common \
-  --out experiments/results/moemults_common --case-id 0
+  --workload ../experiments/workloads/moemults_common \
+  --out ../experiments/results/moemults_common --case-id 0
 .venv/bin/python -m bhns_scatter.analysis.rates \
-  --workload experiments/workloads/moemults_common \
-  --results experiments/results/moemults_common
+  --workload ../experiments/workloads/moemults_common \
+  --results ../experiments/results/moemults_common
 ```
 
 Run all cases, for example using the existing SLURM array runner, before
@@ -127,18 +128,16 @@ Do not invoke preparation again on an existing destination. Build changed
 sources into a new destination and regenerate workloads. `.runtimes` remains
 inside the code directory; workloads and results are outside it.
 
-The source checkout `../mse` is hpreece; `../hammers_mse` is hammers. The current
-hpreece checkout has no library or installation metadata, so the explicit
-preparation command copies its sources into a new directory inside
-`.runtimes`, then invokes `make` with GCC/G++/gfortran. It never
-modifies the source checkout. A failed build remains visible for diagnosis;
-select a new destination for a retry. The prebuilt hammers checkout is already
-usable directly. Native prerequisites must also exist on execution nodes.
+The source checkout `../mse` is hpreece; `../hammers_mse` is hammers. Neither
+checkout currently has an adjacent native library, so the explicit preparation
+command copies the selected sources into a new directory inside `.runtimes`,
+then invokes `make` with GCC/G++/gfortran. It never modifies the source checkout.
+A failed build remains visible for diagnosis; select a new destination for a
+retry. Native prerequisites must also exist on execution nodes.
 
-For the older installed-MSE Python APIs and their installation tests, an
-installed stellar-evolution `mse` is still required. If it is absent, the
-packaged hammers checkout can be installed with
-`.venv/bin/python -m pip install ./hammers_mse`. That does not change the
+For the older installed-MSE Python API tests, a separately packaged
+stellar-evolution `mse` is still required. The current source checkouts do not
+contain that Python distribution metadata. It is not a fallback for the
 configuration workflow's explicit runtime choice.
 
 Actual MoeMults requires Numba and NumPy < 2.4: its source uses `np.trapz`,
@@ -149,7 +148,7 @@ Numba. No external source is patched or monkeypatched.
 
 ### Central defaults and model support
 
-[constants.py](../constants.py) is the central source for numerical workflow
+[bhns_scatter/constants.py](../bhns_scatter/constants.py) is the central source for numerical workflow
 defaults and model-validity limits:
 
 | Group | Examples | How to change a run |
@@ -285,7 +284,7 @@ Legacy samplers retain their existing attempt semantics.
 - [Common-primary MoeMults](../configs/moemults_common.json): fixed primary,
   prepared hpreece, m3<m1.
 - [Sequential MoeMults](../configs/moemults_sequential.json): sampled primary,
-  prebuilt hammers, m3<m1.
+  prepared hammers runtime, m3<m1.
 - [Existing weighted model](../configs/weighted.json): unchanged calibrated
   phase-space proposal and explicit empirical target, prepared hpreece.
 
@@ -429,8 +428,8 @@ Generate and run from the project root:
   --config configs/moemults_common_100_e08.json
 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 \
   .venv/bin/python -u -m bhns_scatter.workload.batch \
-  --workload experiments/workloads/moemults_common_100_e08 \
-  --out experiments/results/moemults_common_100_e08
+  --workload ../experiments/workloads/moemults_common_100_e08 \
+  --out ../experiments/results/moemults_common_100_e08
 ```
 
 Generation refuses to overwrite an existing workload. Run the batch command

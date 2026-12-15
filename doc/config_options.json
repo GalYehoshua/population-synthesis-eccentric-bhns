@@ -7,7 +7,7 @@
         "Validate any config without writing anything: python -m bhns_scatter.workload.generate --config <file> --validate-only"
     ],
     "commands": {
-        "_cwd": "cd /home/mvpgalsy/PopulationSynthesis ; PY=.venv/bin/python",
+        "_cwd": "cd population-synthesis-eccentric-bhns ; PY=.venv/bin/python",
         "prepare_mse": "$PY -m bhns_scatter.mse_interface.prepare --destination .runtimes/<variant> [--variant hpreece|hammers = hpreece] [--jobs <int> = 2]",
         "validate": "$PY -m bhns_scatter.workload.generate --config configs/<name>.json --validate-only",
         "generate": "$PY -m bhns_scatter.workload.generate --config configs/<name>.json",
@@ -16,6 +16,7 @@
         "run_batch_detached": "nohup $PY -m bhns_scatter.workload.batch --workload <workload_dir> --out <results_dir> > <results_dir>/batch.log 2>&1 &",
         "progress": "cat <results_dir>/batch_status.json ; ls <results_dir>/logs/",
         "rates": "$PY -m bhns_scatter.analysis.rates --workload <workload_dir> --results <results_dir> [--success <outcome> ... = bhns_tidal_disruption]",
+        "benchmark_case": "$PY -m bhns_scatter.workload.benchmark --workload <workload_dir> --case-id <int> --mode loop|direct",
         "calibrate_sse": "$PY -m bhns_scatter.mse_interface.calibration --masses <m> ... --metallicities <z> ... --out <file.csv> [--end-time <yr> = 1e8]",
         "notebook": "edit RUNS in the setup cell of notebooks/moemults_exploration.ipynb, then Run All",
         "tests": "$PY -m pytest tests -q"

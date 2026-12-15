@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import argparse
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -37,29 +38,32 @@ def read_case_result(path: Path, case: Case, sampling: dict, settings: RunSettin
 
 
 def run_workload_case(workload_dir, case_id: int, out_dir, backend_factory: Callable = _mse_backend) -> Path:
-    path = result_path(out_dir, case_id)
-    case, settings = read_workload_case(workload_dir, case_id)
-    sampling = read_sampling_metadata(workload_dir)
-    if settings.mse.runtime is not None:
-        settings.mse.runtime.verify()
-    if path.exists():
-        read_case_result(path, case, sampling, settings)
+    output = Path(out_dir)
+    output.mkdir(parents=True, exist_ok=True)
+    path = result_path(output, case_id)
+    with (output / f"case_{case_id:06d}.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        case, settings = read_workload_case(workload_dir, case_id)
+        sampling = read_sampling_metadata(workload_dir)
+        if settings.mse.runtime is not None:
+            settings.mse.runtime.verify()
+        if path.exists():
+            read_case_result(path, case, sampling, settings)
+            return path
+        backend = backend_factory(case.initial_conditions, settings.mse, case.random_seed)
+        try:
+            result = run_case(backend, case.initial_conditions, settings)
+        finally:
+            close = getattr(backend, "close", None)
+            if close:
+                close()
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({
+            **case.to_dict(), **result.to_dict(), "sampling": sampling,
+            "run_settings": settings.to_dict(),
+        }, allow_nan=False))
+        tmp.replace(path)
         return path
-    backend = backend_factory(case.initial_conditions, settings.mse, case.random_seed)
-    try:
-        result = run_case(backend, case.initial_conditions, settings)
-    finally:
-        close = getattr(backend, "close", None)
-        if close:
-            close()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps({
-        **case.to_dict(), **result.to_dict(), "sampling": sampling,
-        "run_settings": settings.to_dict(),
-    }, allow_nan=False))
-    tmp.replace(path)
-    return path
 
 
 def main(argv: Optional[Sequence[str]] = None) -> None:
