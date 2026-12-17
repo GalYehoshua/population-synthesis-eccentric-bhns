@@ -172,7 +172,7 @@ python3.14 -m venv .venv
 ```
 
 Run installation from the `population-synthesis-eccentric-bhns/` project
-directory. Python 3.14 is the preferred baseline; 3.11-3.14 are supported,
+directory. Python 3.14 is the preferred baseline; 3.10-3.14 are supported,
 while 3.15 is excluded because the NumPy < 2.4/MoeMults compatibility constraint
 does not have a wheel-based installation on 3.15. Use an editable install during development; the filesystem
 checkout name and `bhns_scatter` import name then no longer need to match.

@@ -13,7 +13,7 @@ Run the complete bootstrap and submission with one login-node command:
 bash nyx_campaign/submit.sh
 ```
 
-If Nyx does not auto-detect Python 3.11-3.14:
+If Nyx does not auto-detect Python 3.10-3.14:
 
 ```bash
 NYX_PYTHON=/path/to/python3.14 bash nyx_campaign/submit.sh

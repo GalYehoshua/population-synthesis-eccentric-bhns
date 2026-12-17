@@ -8,7 +8,7 @@ python3.14 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
-Python 3.14 is the supported campaign baseline. The project supports 3.11-3.14;
+Python 3.14 is the supported campaign baseline. The project supports 3.10-3.14;
 Python 3.15 currently conflicts with the project's NumPy < 2.4 constraint.
 
 Use the `Makefile` on Linux. Native MSE evolution and the Nyx campaign are

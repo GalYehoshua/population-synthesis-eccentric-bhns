@@ -22,23 +22,23 @@ find_python() {
         printf '%s\n' "${NYX_PYTHON}"
         return
     fi
-    for candidate in python3.14 python3.13 python3.12 python3.11 python3; do
+    for candidate in python3.14 python3.13 python3.12 python3.11 python3.10 python3; do
         command -v "${candidate}" >/dev/null 2>&1 || continue
         version="$("${candidate}" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
         IFS=. read -r major minor <<<"${version}"
-        if [[ "${major}" -eq 3 && "${minor}" -ge 11 && "${minor}" -le 14 ]]; then
+        if [[ "${major}" -eq 3 && "${minor}" -ge 10 && "${minor}" -le 14 ]]; then
             printf '%s\n' "${candidate}"
             return
         fi
     done
-    printf 'No supported Python 3.11-3.14 was found. Set NYX_PYTHON to an earlier supported interpreter.\n' >&2
+    printf 'No supported Python 3.10-3.14 was found. Set NYX_PYTHON to a supported interpreter.\n' >&2
     exit 2
 }
 
 BASE_PYTHON="$(find_python)"
 PYTHON_VERSION="$("${BASE_PYTHON}" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
-if ! "${BASE_PYTHON}" -c 'import sys; raise SystemExit(not (3, 11) <= sys.version_info[:2] < (3, 15))'; then
-    printf 'Python %s is unsupported for MoeMults (requires >=3.11,<3.15).\n' "${PYTHON_VERSION}" >&2
+if ! "${BASE_PYTHON}" -c 'import sys; raise SystemExit(not (3, 10) <= sys.version_info[:2] < (3, 15))'; then
+    printf 'Python %s is unsupported for MoeMults (requires >=3.10,<3.15).\n' "${PYTHON_VERSION}" >&2
     exit 2
 fi
 
@@ -49,7 +49,7 @@ if [[ ! -x "${VENV}/bin/python" ]]; then
     "${VENV}/bin/python" -m pip install -r "${PROJECT}/requirements.txt"
 else
     VENV_VERSION="$("${VENV}/bin/python" -c 'import sys; print(f"{sys.version_info.major}.{sys.version_info.minor}")')"
-    if ! "${VENV}/bin/python" -c 'import sys; raise SystemExit(not (3, 11) <= sys.version_info[:2] < (3, 15))'; then
+    if ! "${VENV}/bin/python" -c 'import sys; raise SystemExit(not (3, 10) <= sys.version_info[:2] < (3, 15))'; then
         printf 'Existing venv uses unsupported Python %s. Remove it or set NYX_VENV to another path.\n' \
             "${VENV_VERSION}" >&2
         exit 2

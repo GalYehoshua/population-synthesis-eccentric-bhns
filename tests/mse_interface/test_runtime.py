@@ -1,3 +1,4 @@
+import hashlib
 import json
 import subprocess
 import sys
@@ -7,12 +8,19 @@ from pathlib import Path
 import pytest
 
 from bhns_scatter.mse_interface.prepare import prepare_runtime
-from bhns_scatter.mse_interface.runtime import MSERuntime, activate_library
+from bhns_scatter.mse_interface.runtime import MSERuntime, activate_library, file_digest
 from bhns_scatter.mse_interface.settings import MSESettings
 
 PROJECT = Path(__file__).resolve().parents[3]
 REPOSITORY = PROJECT / "population-synthesis-eccentric-bhns"
 HAMMERS_RUNTIME = PROJECT / "hammers_mse"
+
+
+def test_file_digest_is_streamed_sha256(tmp_path):
+    payload = b"abc" * 800000
+    path = tmp_path / "payload.bin"
+    path.write_bytes(payload)
+    assert file_digest(path) == hashlib.sha256(payload).hexdigest()
 
 
 def test_missing_library_never_falls_back_to_installed_mse(tmp_path):
